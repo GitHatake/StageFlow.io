@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Coffee, Music } from 'lucide-react';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import type { Performance } from '../types';
 
 interface AddPerformanceModalProps {
@@ -8,6 +9,7 @@ interface AddPerformanceModalProps {
 }
 
 export function AddPerformanceModal({ onClose }: AddPerformanceModalProps) {
+    useBodyScrollLock();
     const event = useCurrentEvent();
     const { addPerformance } = useAppStore();
 

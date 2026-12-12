@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { X, AlertTriangle, User } from 'lucide-react';
 import { useCurrentEvent } from '../store/useAppStore';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { calculateTimes, checkWarnings } from '../utils/timeCalculation';
 
 interface WarningListModalProps {
@@ -8,6 +9,7 @@ interface WarningListModalProps {
 }
 
 export function WarningListModal({ onClose }: WarningListModalProps) {
+    useBodyScrollLock();
     const event = useCurrentEvent();
 
     const warningsData = useMemo(() => {

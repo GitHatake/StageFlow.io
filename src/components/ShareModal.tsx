@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { X, Image as ImageIcon, Share2, Upload, FileText, Check, AlertCircle, ScanLine } from 'lucide-react';
 import jsQR from 'jsqr';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { getExportFilename } from '../utils/timeCalculation';
 import { decompressEventData } from '../utils/dataCompression';
 
@@ -12,6 +13,7 @@ interface ShareModalProps {
 }
 
 export function ShareModal({ onClose, onExportImage, isExportingImage }: ShareModalProps) {
+    useBodyScrollLock();
     const event = useCurrentEvent();
     const { exportTimetableData, importTimetableData } = useAppStore();
     const fileInputRef = useRef<HTMLInputElement>(null);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, Edit2, Clock, Users, Check, X, Database } from 'lucide-react';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { DataManagementModal } from './DataManagementModal';
 import type { Performance } from '../types';
 
@@ -18,6 +19,7 @@ function TeamAddEditModal({
     onClose: () => void;
     editingTeam?: Performance;
 }) {
+    useBodyScrollLock();
     const event = useCurrentEvent();
     const { addPerformance, updatePerformance } = useAppStore();
 

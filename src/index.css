@@ -570,6 +570,8 @@ h3 {
   max-width: 480px;
   max-height: 90dvh;
   overflow-y: auto;
+  /* Scrolling past the end of the popup must not scroll the page behind it */
+  overscroll-behavior: contain;
   animation: slideUp 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
   box-shadow: var(--shadow-lg);
 }

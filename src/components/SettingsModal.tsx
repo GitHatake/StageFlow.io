@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { X, Users, Clock, Trash2, Plus, Edit2, Check } from 'lucide-react';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface SettingsModalProps {
     onClose: () => void;
 }
 
 export function SettingsModal({ onClose }: SettingsModalProps) {
+    useBodyScrollLock();
     const event = useCurrentEvent();
     const {
         updateEvent,
