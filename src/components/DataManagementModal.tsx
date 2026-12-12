@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { X, Download, Upload, FileJson, Check, AlertCircle } from 'lucide-react';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { getExportFilename } from '../utils/timeCalculation';
 
 interface DataManagementModalProps {
@@ -8,6 +9,7 @@ interface DataManagementModalProps {
 }
 
 export function DataManagementModal({ onClose }: DataManagementModalProps) {
+    useBodyScrollLock();
     const event = useCurrentEvent();
     const { exportTeamsData, importTeamsData } = useAppStore();
     const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
