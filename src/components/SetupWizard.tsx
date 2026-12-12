@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { parseMemberNames } from '../utils/timeCalculation';
 import { InstallPrompt } from './InstallPrompt';
-import jsQR from 'jsqr';
 import { decompressEventData } from '../utils/dataCompression';
+import { scanQrCodeFromImage } from '../utils/qrScan';
 import { ChevronLeft, ChevronRight, ScanLine } from 'lucide-react';
 
 type Step = 'event' | 'members' | 'interval';
@@ -42,70 +42,54 @@ export function SetupWizard() {
                 alert('ファイルの読み込みに失敗しました。');
             }
         };
+        reader.onerror = () => {
+            alert('ファイルを開けませんでした。');
+        };
         reader.readAsText(file);
         e.target.value = ''; // Reset input
     };
 
-    const handleImportImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleImportImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = ''; // Reset input
         if (!file) return;
 
         setIsScanning(true);
+        try {
+            const qrData = await scanQrCodeFromImage(file);
+            if (!qrData) {
+                alert('QRコードが見つかりませんでした');
+                return;
+            }
 
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                const ctx = canvas.getContext('2d');
-                if (!ctx) {
-                    setIsScanning(false);
-                    return;
-                }
+            const restoredEvent = decompressEventData(qrData);
+            if (!restoredEvent) {
+                alert('QRコードのデータが無効です');
+                return;
+            }
 
-                canvas.width = img.width;
-                canvas.height = img.height;
-                ctx.drawImage(img, 0, 0);
+            // Create new event from restored data
+            const newEventId = createEvent(restoredEvent.name || 'Restored Event', restoredEvent.interval || 10);
 
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const code = jsQR(imageData.data, imageData.width, imageData.height);
-
-                if (code) {
-                    try {
-                        const restoredEvent = decompressEventData(code.data);
-                        if (restoredEvent) {
-                            // Create new event from restored data
-                            const newEventId = createEvent(restoredEvent.name || 'Restored Event', restoredEvent.interval || 10);
-
-                            const importData = {
-                                members: restoredEvent.members,
-                                performances: restoredEvent.performances,
-                                blocks: restoredEvent.blocks,
-                            };
-
-                            const success = importTimetableData(newEventId, JSON.stringify(importData));
-
-                            if (success) {
-                                completeSetup();
-                            } else {
-                                alert('データの形式が合いませんでした');
-                            }
-                        } else {
-                            alert('QRコードのデータが無効です');
-                        }
-                    } catch (err) {
-                        console.error(err);
-                        alert('データの読み込みに失敗しました');
-                    }
-                } else {
-                    alert('QRコードが見つかりませんでした');
-                }
-                setIsScanning(false);
+            const importData = {
+                members: restoredEvent.members,
+                performances: restoredEvent.performances,
+                blocks: restoredEvent.blocks,
             };
-            img.src = e.target?.result as string;
-        };
-        reader.readAsDataURL(file);
-        e.target.value = ''; // Reset input
+
+            const success = importTimetableData(newEventId, JSON.stringify(importData));
+
+            if (success) {
+                completeSetup();
+            } else {
+                alert('データの形式が合いませんでした');
+            }
+        } catch (err) {
+            console.error('画像からの復元エラー:', err);
+            alert('画像の読み込みに失敗しました');
+        } finally {
+            setIsScanning(false);
+        }
     };
 
     const handleNext = () => {
@@ -182,10 +166,10 @@ export function SetupWizard() {
                                     {isScanning ? '解析中...' : '画像から復元する'}
                                 </button>
                             </div>
+                            {/* accept=".json" を付けると iOS でファイルが選択できなくなるため付けない（中身は読み込み時に検証する） */}
                             <input
                                 id="import-file-input"
                                 type="file"
-                                accept=".json"
                                 style={{ display: 'none' }}
                                 onChange={handleImportFile}
                             />
