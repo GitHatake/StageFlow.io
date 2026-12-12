@@ -2,6 +2,8 @@ import { useState, useRef, useCallback } from 'react';
 import html2canvas from 'html2canvas';
 import QRCode from 'qrcode';
 import { compressEventData } from './utils/dataCompression';
+import { BASE_QR_CSS_SIZE, computeCaptureScale, computeQrDisplaySize, drawCrispQrCode } from './utils/imageExport';
+import { sanitizeFilename } from './utils/timeCalculation';
 import { useAppStore, useCurrentEvent } from './store/useAppStore';
 import { SetupWizard } from './components/SetupWizard';
 import { TeamRegistrationScreen } from './components/TeamRegistrationScreen';
@@ -9,8 +11,19 @@ import { TimetableScreen } from './components/TimetableScreen';
 import { MemberTimelineScreen } from './components/MemberTimelineScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { ShareModal } from './components/ShareModal';
+import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { Users, Calendar, UserCheck, Settings, Share2 } from 'lucide-react';
 import './index.css';
+
+// Quiet zone around the QR code, in modules
+const QR_MARGIN_MODULES = 1;
+// Padding of the QR footer in the exported image (CSS px)
+const FOOTER_PADDING = 32;
+
+interface ExportedImage {
+  file: File;
+  previewUrl: string;
+}
 
 function MainApp() {
   const event = useCurrentEvent();
@@ -18,26 +31,27 @@ function MainApp() {
   const [showSettings, setShowSettings] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportedImage, setExportedImage] = useState<ExportedImage | null>(null);
   const timetableRef = useRef<HTMLDivElement>(null);
 
   const handleExportImage = useCallback(async () => {
     if (!timetableRef.current || !event) return;
 
     setIsExporting(true);
+    let wrapper: HTMLDivElement | null = null;
     try {
-      // 1. Generate QR Code
+      // 1. Generate QR Code (data for "Restore from Image")
       const compressedData = compressEventData(event);
-      // QR Code URL (App URL + hash or query param? For now just raw data or specific URL schema)
-      // Since it's for "Restore", we might want to just encode the data directly or a URL that handles it.
-      // For this implementation, let's encode the JSON data directly (compressed) so the app can read it.
-      // Prefix with specific protocol or just data?
-      // Let's use a simple JSON string (compressed).
-      // Note: QR code capacity for binary is limited. 1.7KB is fine for v40 but might be dense.
-      // Let's assume the scanner in the app will handle this string.
+      const qrOptions = {
+        errorCorrectionLevel: 'Q' as const, // Higher error correction
+        margin: QR_MARGIN_MODULES, // Slight margin to ensure quiet zone
+      };
+      const qrModules = QRCode.create(compressedData, qrOptions).modules;
+      // Number of modules per side including the margin (used to keep the QR readable)
+      const qrModuleCount = qrModules.size + QR_MARGIN_MODULES * 2;
       const qrDataUrl = await QRCode.toDataURL(compressedData, {
-        errorCorrectionLevel: 'Q', // Higher error correction
-        margin: 1, // Slight margin to ensure quiet zone
-        width: 1024, // Ultra High resolution to prevent aliasing for dense data (~1.7KB)
+        ...qrOptions,
+        width: 1024, // High resolution source; it is scaled down when captured
         color: {
           dark: '#000000',
           light: '#ffffff',
@@ -45,7 +59,7 @@ function MainApp() {
       });
 
       // 2. Create Wrapper for Capture
-      const wrapper = document.createElement('div');
+      wrapper = document.createElement('div');
       wrapper.style.position = 'fixed';
       wrapper.style.top = '-10000px';
       wrapper.style.left = '-10000px';
@@ -72,16 +86,16 @@ function MainApp() {
         <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
           <img src="pwa-192x192.png" style="width: 64px; height: 64px; border-radius: 16px; object-fit: cover; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" alt="StageFlow Logo" />
           <div>
-            <h1 style="margin: 0; font-size: 32px; color: #1f2937; line-height: 1.2;">${event.name}</h1>
+            <h1 style="margin: 0; font-size: 32px; color: #1f2937; line-height: 1.2;"></h1>
             <p style="margin: 8px 0 0; font-size: 14px; color: #6b7280;">Produced by StageFlow</p>
           </div>
         </div>
       `;
+      // Set the event name as text (it may come from a shared file/QR, so never parse it as HTML)
+      titleSection.querySelector('h1')!.textContent = event.name;
 
       header.appendChild(titleSection);
       wrapper.appendChild(header);
-
-
 
       // 4. Clone Timetable
       const timetableClone = timetableRef.current.cloneNode(true) as HTMLElement;
@@ -99,7 +113,7 @@ function MainApp() {
       const footer = document.createElement('div');
       footer.style.display = 'flex';
       footer.style.justifyContent = 'center';
-      footer.style.padding = '32px';
+      footer.style.padding = `${FOOTER_PADDING}px`;
       footer.style.background = 'white';
       footer.style.borderTop = '1px solid rgba(0,0,0,0.05)';
 
@@ -109,7 +123,7 @@ function MainApp() {
       qrSection.style.alignItems = 'center';
       qrSection.style.gap = '8px';
       qrSection.innerHTML = `
-        <img src="${qrDataUrl}" style="width: 120px; height: 120px; display: block;" />
+        <img src="${qrDataUrl}" style="width: ${BASE_QR_CSS_SIZE}px; height: ${BASE_QR_CSS_SIZE}px; display: block;" />
         <div style="text-align: center;">
           <p style="margin: 0; font-size: 10px; font-weight: bold; color: #4b5563;">Scan to Restore</p>
           <p style="margin: 0; font-size: 8px; color: #9ca3af;">データ復元用QR</p>
@@ -119,30 +133,69 @@ function MainApp() {
       footer.appendChild(qrSection);
       wrapper.appendChild(footer);
 
-      // 5. Capture
+      // 6. Decide the capture scale
+      // Keep the canvas within iOS Safari's size limit (a larger canvas is rendered blank),
+      // then enlarge the QR if needed so it stays readable at that scale.
+      const qrImg = qrSection.querySelector('img')!;
+      let rect = wrapper.getBoundingClientRect();
+      let scale = computeCaptureScale(rect.width, rect.height);
+      const maxQrSize = rect.width - FOOTER_PADDING * 2;
+      let qrSize = BASE_QR_CSS_SIZE;
+      // A larger QR makes the image taller, which can lower the scale again, so repeat until it settles
+      for (let i = 0; i < 3; i++) {
+        const needed = computeQrDisplaySize(qrModuleCount, scale, maxQrSize);
+        if (needed <= qrSize) break;
+        qrSize = needed;
+        qrImg.style.width = `${qrSize}px`;
+        qrImg.style.height = `${qrSize}px`;
+        rect = wrapper.getBoundingClientRect();
+        scale = computeCaptureScale(rect.width, rect.height);
+      }
+      const qrRect = qrImg.getBoundingClientRect();
+
+      // 7. Capture
       const canvas = await html2canvas(wrapper, {
         backgroundColor: '#fff5f7',
-        scale: 4, // Higher resolution (was 2, tried 4? No, try 4 for readability)
+        scale,
         useCORS: true,
         logging: false,
       });
 
-      // 6. Download
-      const link = document.createElement('a');
-      link.download = `${event.name}_タイムテーブル.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
+      // html2canvas blurs the QR when scaling it; redraw it with whole-pixel modules so it can be restored
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas 2D コンテキストを取得できませんでした');
+      drawCrispQrCode(ctx, qrModules, {
+        x: (qrRect.left - rect.left) * scale,
+        y: (qrRect.top - rect.top) * scale,
+        size: qrRect.width * scale,
+      }, QR_MARGIN_MODULES);
 
-      // 7. Cleanup
-      document.body.removeChild(wrapper);
+      // 8. Show preview (saving/sharing needs a fresh tap on iOS, so it is done from the preview)
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => {
+          if (result) resolve(result);
+          else reject(new Error('画像データを作成できませんでした'));
+        }, 'image/png');
+      });
+      // Release the large canvas right away (iOS Safari has a total canvas memory limit)
+      canvas.width = 0;
+      canvas.height = 0;
 
+      const file = new File([blob], `${sanitizeFilename(event.name)}_タイムテーブル.png`, { type: 'image/png' });
+      setExportedImage({ file, previewUrl: URL.createObjectURL(file) });
     } catch (error) {
       console.error('画像エクスポートエラー:', error);
       alert('画像の保存に失敗しました');
     } finally {
+      wrapper?.remove();
       setIsExporting(false);
     }
   }, [event]);
+
+  const handleClosePreview = () => {
+    if (exportedImage) URL.revokeObjectURL(exportedImage.previewUrl);
+    setExportedImage(null);
+  };
 
   if (!event) {
     return (
@@ -240,6 +293,13 @@ function MainApp() {
           onClose={() => setShowShareModal(false)}
           onExportImage={handleExportImage}
           isExportingImage={isExporting}
+        />
+      )}
+      {exportedImage && (
+        <ImagePreviewModal
+          file={exportedImage.file}
+          previewUrl={exportedImage.previewUrl}
+          onClose={handleClosePreview}
         />
       )}
       {showSettings && (

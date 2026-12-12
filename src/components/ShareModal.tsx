@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { X, Image as ImageIcon, Share2, Upload, FileText, Check, AlertCircle, ScanLine } from 'lucide-react';
-import jsQR from 'jsqr';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { getExportFilename } from '../utils/timeCalculation';
 import { decompressEventData } from '../utils/dataCompression';
+import { saveFile } from '../utils/fileShare';
+import { scanQrCodeFromImage } from '../utils/qrScan';
 
 interface ShareModalProps {
     onClose: () => void;
@@ -18,19 +19,18 @@ export function ShareModal({ onClose, onExportImage, isExportingImage }: ShareMo
     const { exportTimetableData, importTimetableData } = useAppStore();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const imageInputRef = useRef<HTMLInputElement>(null);
-    const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
+    const [importStatus, setImportStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
     const [statusMessage, setStatusMessage] = useState('');
 
     const handleExportData = () => {
         if (!event) return;
         const data = exportTimetableData(event.id);
-        const blob = new Blob([data], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.download = getExportFilename(event.name);
-        link.href = url;
-        link.click();
-        URL.revokeObjectURL(url);
+        const file = new File([data], getExportFilename(event.name), { type: 'application/json' });
+        saveFile(file).catch((error) => {
+            console.error('データ保存エラー:', error);
+            setImportStatus('error');
+            setStatusMessage('ファイルの保存に失敗しました');
+        });
     };
 
     const handleImportClick = () => {
@@ -62,80 +62,55 @@ export function ShareModal({ onClose, onExportImage, isExportingImage }: ShareMo
                 setStatusMessage('読み込みに失敗しました');
             }
         };
+        reader.onerror = () => {
+            setImportStatus('error');
+            setStatusMessage('ファイルを開けませんでした');
+        };
         reader.readAsText(file);
         e.target.value = '';
     };
 
-    const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file || !event) return;
 
-        setImportStatus('idle');
+        setImportStatus('loading');
         setStatusMessage('画像を解析中...');
 
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                const ctx = canvas.getContext('2d');
-                if (!ctx) return;
+        try {
+            const qrData = await scanQrCodeFromImage(file);
+            if (!qrData) {
+                setImportStatus('error');
+                setStatusMessage('QRコードが見つかりませんでした');
+                return;
+            }
 
-                canvas.width = img.width;
-                canvas.height = img.height;
-                ctx.drawImage(img, 0, 0);
+            const restoredEvent = decompressEventData(qrData);
+            if (!restoredEvent) {
+                setImportStatus('error');
+                setStatusMessage('QRコードのデータが無効です');
+                return;
+            }
 
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const code = jsQR(imageData.data, imageData.width, imageData.height);
-
-                if (code) {
-                    try {
-                        // Attempt to decompress data from QR code
-                        const restoredEvent = decompressEventData(code.data);
-                        if (restoredEvent) {
-                            // Valid data found! Now import it.
-                            // Since importTimetableData expects a specific format or string, 
-                            // we might need to serialize it back to JSON string or adapt importTimetableData.
-                            // importTimetableData takes a JSON string of { members, performances, blocks }.
-                            // decompressEventData returns a Partial<Event> object.
-
-                            // Let's verify structure compatibility.
-                            // importTimetableData handles: members, performances, blocks.
-                            // restoredEvent has these.
-
-                            const importData = {
-                                members: restoredEvent.members,
-                                performances: restoredEvent.performances,
-                                blocks: restoredEvent.blocks,
-                            };
-
-                            const success = importTimetableData(event.id, JSON.stringify(importData));
-
-                            if (success) {
-                                setImportStatus('success');
-                                setStatusMessage('QRコードから復元しました！');
-                            } else {
-                                setImportStatus('error');
-                                setStatusMessage('データの形式が合いませんでした');
-                            }
-                        } else {
-                            setImportStatus('error');
-                            setStatusMessage('QRコードのデータが無効です');
-                        }
-                    } catch (err) {
-                        console.error(err);
-                        setImportStatus('error');
-                        setStatusMessage('データの読み込みに失敗しました');
-                    }
-                } else {
-                    setImportStatus('error');
-                    setStatusMessage('QRコードが見つかりませんでした');
-                }
+            const importData = {
+                members: restoredEvent.members,
+                performances: restoredEvent.performances,
+                blocks: restoredEvent.blocks,
             };
-            img.src = e.target?.result as string;
-        };
-        reader.readAsDataURL(file);
-        e.target.value = '';
+            const success = importTimetableData(event.id, JSON.stringify(importData));
+            if (success) {
+                setImportStatus('success');
+                setStatusMessage('QRコードから復元しました！');
+            } else {
+                setImportStatus('error');
+                setStatusMessage('データの形式が合いませんでした');
+            }
+        } catch (err) {
+            console.error('画像からの復元エラー:', err);
+            setImportStatus('error');
+            setStatusMessage('画像の読み込みに失敗しました');
+        }
     };
 
     return (
@@ -187,6 +162,7 @@ export function ShareModal({ onClose, onExportImage, isExportingImage }: ShareMo
                             <button
                                 className="btn btn-secondary"
                                 onClick={handleImageImportClick}
+                                disabled={importStatus === 'loading'}
                                 style={{
                                     width: '100%',
                                     padding: '12px',
@@ -198,7 +174,7 @@ export function ShareModal({ onClose, onExportImage, isExportingImage }: ShareMo
                                 }}
                             >
                                 <ScanLine size={20} />
-                                画像から復元する
+                                {importStatus === 'loading' ? '画像を解析中...' : '画像から復元する'}
                             </button>
                             <input
                                 type="file"
@@ -260,11 +236,11 @@ export function ShareModal({ onClose, onExportImage, isExportingImage }: ShareMo
                                 <Upload size={20} />
                                 ファイルを読み込む
                             </button>
+                            {/* accept=".json" を付けると iOS でファイルが選択できなくなるため付けない（中身は読み込み時に検証する） */}
                             <input
                                 type="file"
                                 ref={fileInputRef}
                                 onChange={handleFileChange}
-                                accept=".json"
                                 style={{ display: 'none' }}
                             />
                         </div>
@@ -274,15 +250,15 @@ export function ShareModal({ onClose, onExportImage, isExportingImage }: ShareMo
                                 marginTop: '12px',
                                 padding: '12px',
                                 borderRadius: 'var(--radius-sm)',
-                                backgroundColor: importStatus === 'success' ? '#dcfce7' : '#fee2e2',
-                                color: importStatus === 'success' ? '#166534' : '#991b1b',
+                                backgroundColor: importStatus === 'success' ? '#dcfce7' : importStatus === 'loading' ? '#f3f4f6' : '#fee2e2',
+                                color: importStatus === 'success' ? '#166534' : importStatus === 'loading' ? '#4b5563' : '#991b1b',
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '8px',
                                 fontSize: '0.9rem',
                                 fontWeight: 500
                             }}>
-                                {importStatus === 'success' ? <Check size={20} /> : <AlertCircle size={20} />}
+                                {importStatus === 'success' ? <Check size={20} /> : importStatus === 'loading' ? <ScanLine size={20} /> : <AlertCircle size={20} />}
                                 {statusMessage}
                             </div>
                         )}

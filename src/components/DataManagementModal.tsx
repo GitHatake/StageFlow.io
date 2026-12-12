@@ -3,6 +3,7 @@ import { X, Download, Upload, FileJson, Check, AlertCircle } from 'lucide-react'
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { getExportFilename } from '../utils/timeCalculation';
+import { saveFile } from '../utils/fileShare';
 
 interface DataManagementModalProps {
     onClose: () => void;
@@ -19,15 +20,12 @@ export function DataManagementModal({ onClose }: DataManagementModalProps) {
     const handleExport = () => {
         if (!event) return;
         const jsonString = exportTeamsData(event.id);
-        const blob = new Blob([jsonString], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = getExportFilename(event.name, '_teams');
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        const file = new File([jsonString], getExportFilename(event.name, '_teams'), { type: 'application/json' });
+        saveFile(file).catch((error) => {
+            console.error('データ保存エラー:', error);
+            setImportStatus('error');
+            setStatusMessage('ファイルの保存に失敗しました');
+        });
     };
 
     const handleImportClick = () => {
@@ -54,6 +52,10 @@ export function DataManagementModal({ onClose }: DataManagementModalProps) {
                 setImportStatus('error');
                 setStatusMessage('ファイルの読み込みに失敗しました');
             }
+        };
+        reader.onerror = () => {
+            setImportStatus('error');
+            setStatusMessage('ファイルを開けませんでした');
         };
         reader.readAsText(file);
         // Reset input
@@ -111,11 +113,11 @@ export function DataManagementModal({ onClose }: DataManagementModalProps) {
                                 保存したファイルを読み込んで、チームを追加します。
                             </p>
 
+                            {/* accept=".json" を付けると iOS でファイルが選択できなくなるため付けない（中身は読み込み時に検証する） */}
                             <input
                                 type="file"
                                 ref={fileInputRef}
                                 onChange={handleFileChange}
-                                accept=".json"
                                 style={{ display: 'none' }}
                             />
 

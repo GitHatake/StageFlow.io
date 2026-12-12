@@ -261,6 +261,13 @@ export function countWarnings(
 }
 
 /**
+ * Replace characters that are not allowed in file names
+ */
+export function sanitizeFilename(name: string): string {
+    return name.replace(/[<>:"/\\|?*]+/g, '-').trim();
+}
+
+/**
  * Generate standardized export filename
  * Format: StageFlow_{EventName}_{YYYYMMDD_HHmm}{suffix}.json
  */
@@ -272,8 +279,7 @@ export function getExportFilename(eventName: string, suffix: string = ''): strin
     const hh = String(now.getHours()).padStart(2, '0');
     const min = String(now.getMinutes()).padStart(2, '0');
 
-    // Sanitize event name (remove special chars)
-    const safeName = eventName.replace(/[<>:"/\\|?*]+/g, '-').trim();
+    const safeName = sanitizeFilename(eventName);
 
     return `StageFlow_${safeName}_${yyyy}${mm}${dd}_${hh}${min}${suffix}.json`;
 }
