@@ -734,6 +734,8 @@ h3 {
   font-size: 1rem;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: var(--spacing-sm);
 }
 
@@ -745,6 +747,33 @@ h3 {
   background-color: var(--color-primary-light);
   color: var(--color-primary-dark);
   border-radius: var(--radius-sm);
+}
+
+/* 音先 / 板付 badge (outlined so it is not confused with the filled block badges) */
+.entry-style-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  background-color: var(--color-surface);
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-sm);
+}
+
+.entry-style-badge.otosaki {
+  color: #0369a1;
+}
+
+.entry-style-badge.itatsuki {
+  color: #b45309;
+}
+
+.entry-style-option {
+  font-size: 0.875rem;
+  padding: var(--spacing-xs) var(--spacing-lg);
 }
 
 .team-card-info {

@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { AlertTriangle, Coffee, Music } from 'lucide-react';
+import { EntryStyleBadge } from './EntryStyle';
 import type { PerformanceWithTime, Member } from '../types';
 
 interface PerformanceCardProps {
@@ -29,13 +30,14 @@ export function PerformanceCard({ performance, members, isDragging, onClick, dra
             {dragHandle}
             <div className="perf-card-body">
                 <div className="perf-card-header">
-                    <div className="flex items-center gap-sm">
+                    <div className="flex items-center gap-sm" style={{ flexWrap: 'wrap', minWidth: 0 }}>
                         {isBreak ? (
                             <Coffee size={18} style={{ color: 'var(--color-break)' }} />
                         ) : (
                             <Music size={18} style={{ color: 'var(--color-primary)' }} />
                         )}
                         <span className="perf-card-title">{performance.title || '無題'}</span>
+                        {!isBreak && <EntryStyleBadge value={performance.entryStyle} />}
                     </div>
                     <span className="perf-card-duration">{performance.duration}分</span>
                 </div>

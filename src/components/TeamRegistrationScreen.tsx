@@ -3,13 +3,16 @@ import { Plus, Trash2, Edit2, Clock, Users, Check, X, Database } from 'lucide-re
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { DataManagementModal } from './DataManagementModal';
-import type { Performance } from '../types';
+import { EntryStyleBadge, EntryStyleSelector } from './EntryStyle';
+import { normalizeEntryStyle } from '../utils/entryStyle';
+import type { EntryStyle, Performance } from '../types';
 
 interface TeamFormData {
     title: string;
     duration: number;
     memberIds: string[];
     preferredBlock: string;
+    entryStyle: EntryStyle | undefined;
 }
 
 function TeamAddEditModal({
@@ -28,6 +31,7 @@ function TeamAddEditModal({
         duration: editingTeam?.duration || 5,
         memberIds: editingTeam?.memberIds || [],
         preferredBlock: editingTeam?.preferredBlock || '',
+        entryStyle: normalizeEntryStyle(editingTeam?.entryStyle),
     });
 
     if (!event) return null;
@@ -49,6 +53,7 @@ function TeamAddEditModal({
                 duration: formData.duration,
                 memberIds: formData.memberIds,
                 preferredBlock: formData.preferredBlock,
+                entryStyle: formData.entryStyle,
             });
         } else {
             addPerformance(event.id, {
@@ -57,6 +62,7 @@ function TeamAddEditModal({
                 duration: formData.duration,
                 memberIds: formData.memberIds,
                 preferredBlock: formData.preferredBlock,
+                entryStyle: formData.entryStyle,
             });
         }
         onClose();
@@ -117,6 +123,15 @@ function TeamAddEditModal({
                             </option>
                         ))}
                     </select>
+                </div>
+
+                {/* 音先・板付 */}
+                <div className="form-group">
+                    <label className="form-label">音先・板付</label>
+                    <EntryStyleSelector
+                        value={formData.entryStyle}
+                        onChange={(entryStyle) => setFormData(prev => ({ ...prev, entryStyle }))}
+                    />
                 </div>
 
                 {/* メンバー選択 */}
@@ -251,6 +266,7 @@ export function TeamRegistrationScreen() {
                                         }
                                         return null;
                                     })()}
+                                    <EntryStyleBadge value={team.entryStyle} />
                                 </div>
                                 <div className="flex gap-sm">
                                     <button
