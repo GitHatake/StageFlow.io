@@ -106,6 +106,9 @@ function MainApp() {
       // Remove any scrollbars or max-heights from the clone if present
       timetableClone.style.height = 'auto';
       timetableClone.style.overflow = 'visible';
+      // Drag handles are for on-screen editing only
+      timetableClone.querySelectorAll('.drag-handle').forEach((el) => el.remove());
+      timetableClone.querySelectorAll('.perf-card.has-handle').forEach((el) => el.classList.remove('has-handle'));
 
       wrapper.appendChild(timetableClone);
 

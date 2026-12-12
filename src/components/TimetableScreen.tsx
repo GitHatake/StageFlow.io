@@ -23,7 +23,7 @@ import { EditPerformanceModal } from './EditPerformanceModal';
 import type { PerformanceWithTime } from '../types';
 import { calculateTimes, checkWarnings, autoSortPerformances } from '../utils/timeCalculation';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
-import { Plus, Sparkles } from 'lucide-react';
+import { ChevronsUpDown, Plus, Sparkles } from 'lucide-react';
 
 interface SortableItemProps {
     performance: PerformanceWithTime;
@@ -32,7 +32,7 @@ interface SortableItemProps {
 }
 
 function SortableItem({ performance, members, onClick }: SortableItemProps) {
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
         id: performance.id,
     });
 
@@ -42,9 +42,25 @@ function SortableItem({ performance, members, onClick }: SortableItemProps) {
         opacity: isDragging ? 0.5 : 1,
     };
 
+    // ドラッグはカード左端のつまみからだけ開始する（カードの他の部分は通常どおりスクロールできる）
+    const dragHandle = (
+        <button
+            type="button"
+            ref={setActivatorNodeRef}
+            className="drag-handle"
+            aria-label="ドラッグして順番を入れ替え"
+            {...attributes}
+            {...listeners}
+            // つまみのタップでカードのクリック（休憩の編集など）が反応しないようにする
+            onClick={(e) => e.stopPropagation()}
+        >
+            <ChevronsUpDown size={20} aria-hidden="true" />
+        </button>
+    );
+
     return (
-        <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
-            <PerformanceCard performance={performance} members={members} onClick={onClick} />
+        <div ref={setNodeRef} style={style}>
+            <PerformanceCard performance={performance} members={members} onClick={onClick} dragHandle={dragHandle} />
         </div>
     );
 }
