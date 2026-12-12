@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { X, Coffee, Music } from 'lucide-react';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
-import type { Performance } from '../types';
+import { EntryStyleSelector } from './EntryStyle';
+import type { EntryStyle, Performance } from '../types';
 
 interface AddPerformanceModalProps {
     onClose: () => void;
@@ -18,6 +19,7 @@ export function AddPerformanceModal({ onClose }: AddPerformanceModalProps) {
     const [duration, setDuration] = useState(5);
     const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
     const [preferredBlock, setPreferredBlock] = useState('');
+    const [entryStyle, setEntryStyle] = useState<EntryStyle | undefined>(undefined);
 
     if (!event) return null;
 
@@ -28,6 +30,7 @@ export function AddPerformanceModal({ onClose }: AddPerformanceModalProps) {
             duration,
             memberIds: selectedMembers,
             preferredBlock: type === 'team' ? preferredBlock : '',
+            entryStyle: type === 'team' ? entryStyle : undefined,
         };
         addPerformance(event.id, perf);
         onClose();
@@ -118,6 +121,14 @@ export function AddPerformanceModal({ onClose }: AddPerformanceModalProps) {
                                 </option>
                             ))}
                         </select>
+                    </div>
+                )}
+
+                {/* Entry style (team only) */}
+                {type === 'team' && (
+                    <div className="form-group">
+                        <label className="form-label">音先・板付</label>
+                        <EntryStyleSelector value={entryStyle} onChange={setEntryStyle} />
                     </div>
                 )}
 

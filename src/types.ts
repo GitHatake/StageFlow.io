@@ -5,6 +5,10 @@ export interface Member {
   name: string;
 }
 
+// How a team's piece starts (display only; not used by auto-sort)
+// 'otosaki' = 音先 (music starts first), 'itatsuki' = 板付 (dancers are in position before the music)
+export type EntryStyle = 'otosaki' | 'itatsuki';
+
 export interface Performance {
   id: string;
   type: 'team' | 'break';
@@ -13,6 +17,7 @@ export interface Performance {
   memberIds: string[]; // empty for breaks (unless explicitly assigned)
   order: number;
   preferredBlock: string; // 'A', 'B', 'C', ... or '' for unspecified
+  entryStyle?: EntryStyle; // teams only; undefined = 未設定 (also for data saved before this field existed)
 }
 
 export interface Block {

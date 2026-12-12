@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react';
 import { X, Coffee, Music, Trash2 } from 'lucide-react';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
-import type { Performance } from '../types';
+import { EntryStyleSelector } from './EntryStyle';
+import { normalizeEntryStyle } from '../utils/entryStyle';
+import type { EntryStyle, Performance } from '../types';
 
 interface EditPerformanceModalProps {
     performance: Performance;
@@ -18,6 +20,7 @@ export function EditPerformanceModal({ performance, onClose }: EditPerformanceMo
     const [title, setTitle] = useState(performance.title);
     const [duration, setDuration] = useState(performance.duration);
     const [selectedMembers, setSelectedMembers] = useState<string[]>(performance.memberIds);
+    const [entryStyle, setEntryStyle] = useState<EntryStyle | undefined>(normalizeEntryStyle(performance.entryStyle));
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
     useEffect(() => {
@@ -25,6 +28,7 @@ export function EditPerformanceModal({ performance, onClose }: EditPerformanceMo
         setTitle(performance.title);
         setDuration(performance.duration);
         setSelectedMembers(performance.memberIds);
+        setEntryStyle(normalizeEntryStyle(performance.entryStyle));
     }, [performance]);
 
     if (!event) return null;
@@ -35,6 +39,7 @@ export function EditPerformanceModal({ performance, onClose }: EditPerformanceMo
             title: title || (type === 'break' ? '休憩・MC' : '新規チーム'),
             duration,
             memberIds: selectedMembers,
+            entryStyle: type === 'team' ? entryStyle : undefined,
         });
         onClose();
     };
@@ -112,6 +117,14 @@ export function EditPerformanceModal({ performance, onClose }: EditPerformanceMo
                         <span>分</span>
                     </div>
                 </div>
+
+                {/* Entry style (team only) */}
+                {type === 'team' && (
+                    <div className="form-group">
+                        <label className="form-label">音先・板付</label>
+                        <EntryStyleSelector value={entryStyle} onChange={setEntryStyle} />
+                    </div>
+                )}
 
                 {/* Members */}
                 <div className="form-group">

@@ -1,16 +1,17 @@
 import pako from 'pako';
 import { v4 as uuidv4 } from 'uuid';
-import type { Event, Performance, Member, Block } from '../types';
+import type { Event, Performance, Member, Block, EntryStyle } from '../types';
 
 // Optimized types for minification
 // m: names only. Re-generate IDs on import.
 // b: names only.
-// p: [type, title, duration, memberIndices, preferredBlockIndex]
+// p: [type, title, duration, memberIndices, preferredBlockIndex, entryStyleCode?]
+//    entryStyleCode is written only when set, so QR codes stay small and old codes (5 items) still load.
 interface MinifiedEvent {
     n: string; // name
     i: number; // interval
     m: string[]; // member names
-    p: [number, string, number, number[], number][]; // performances
+    p: [number, string, number, number[], number, number?][]; // performances
     b: string[]; // block names
 }
 
@@ -22,6 +23,17 @@ const TYPE_MAP: { [key: string]: number } = {
 const TYPE_MAP_REV: { [key: number]: 'team' | 'break' } = {
     0: 'team',
     1: 'break',
+};
+
+// 0 (or missing) = 未設定
+const ENTRY_STYLE_MAP: Record<EntryStyle, number> = {
+    otosaki: 1,
+    itatsuki: 2,
+};
+
+const ENTRY_STYLE_MAP_REV: { [key: number]: EntryStyle } = {
+    1: 'otosaki',
+    2: 'itatsuki',
 };
 
 export function compressEventData(event: Event): string {
@@ -44,13 +56,17 @@ export function compressEventData(event: Event): string {
         i: event.interval,
         m: memberNames,
         b: blockNames,
-        p: event.performances.map(perf => [
-            TYPE_MAP[perf.type] ?? 0,
-            perf.title,
-            perf.duration,
-            perf.memberIds.map(id => memberIdMap.get(id) ?? -1).filter(idx => idx !== -1),
-            perf.preferredBlock ? (blockIdMap.get(perf.preferredBlock) ?? -1) : -1
-        ])
+        p: event.performances.map((perf): MinifiedEvent['p'][number] => {
+            const base: [number, string, number, number[], number] = [
+                TYPE_MAP[perf.type] ?? 0,
+                perf.title,
+                perf.duration,
+                perf.memberIds.map(id => memberIdMap.get(id) ?? -1).filter(idx => idx !== -1),
+                perf.preferredBlock ? (blockIdMap.get(perf.preferredBlock) ?? -1) : -1
+            ];
+            const entryStyleCode = perf.entryStyle ? ENTRY_STYLE_MAP[perf.entryStyle] : undefined;
+            return entryStyleCode ? [...base, entryStyleCode] : base;
+        })
     };
 
     const jsonString = JSON.stringify(minified);
@@ -92,7 +108,7 @@ export function decompressEventData(base64: string): Partial<Event> | null {
         }));
 
         // Reconstruct Performances
-        const performances: Performance[] = minified.p.map(([typeCode, title, duration, memberIndices, blockIndex], index) => {
+        const performances: Performance[] = minified.p.map(([typeCode, title, duration, memberIndices, blockIndex, entryStyleCode], index) => {
             // Map indices back to new IDs
             const memberIds = memberIndices.map(idx => members[idx]?.id).filter(id => !!id);
             const preferredBlock = (blockIndex >= 0 && blocks[blockIndex]) ? blocks[blockIndex].id : '';
@@ -104,6 +120,7 @@ export function decompressEventData(base64: string): Partial<Event> | null {
                 duration,
                 memberIds,
                 preferredBlock,
+                entryStyle: entryStyleCode !== undefined ? ENTRY_STYLE_MAP_REV[entryStyleCode] : undefined,
                 order: index
             };
         });
