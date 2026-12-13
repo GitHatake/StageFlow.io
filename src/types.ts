@@ -13,7 +13,7 @@ export interface Performance {
   id: string;
   type: 'team' | 'break';
   title: string;
-  duration: number; // minutes (default: 5)
+  durationSec: number; // length in seconds (default: 300). Older data used `duration` in minutes
   memberIds: string[]; // empty for breaks (unless explicitly assigned)
   order: number;
   preferredBlock: string; // 'A', 'B', 'C', ... or '' for unspecified
@@ -41,7 +41,7 @@ export interface Warning {
   performanceId: string;
   memberId: string;
   memberName: string;
-  gap: number; // actual gap (negative means insufficient)
+  gap: number; // actual rest before this performance, in seconds
 }
 
 export interface AppState {
@@ -53,8 +53,8 @@ export interface AppState {
 
 // Computed types
 export interface PerformanceWithTime extends Performance {
-  startTime: number; // minutes from start
-  endTime: number;   // minutes from start
+  startSec: number; // seconds from the start of the event
+  endSec: number;   // seconds from the start of the event
   warnings: Warning[];
 }
 
@@ -65,9 +65,9 @@ export interface MemberTimeline {
   appearances: {
     performanceId: string;
     performanceTitle: string;
-    startTime: number;
-    endTime: number;
-    restBefore: number; // rest time before this appearance
+    startSec: number;
+    endSec: number;
+    restBeforeSec: number; // rest time before this appearance (seconds)
   }[];
   totalAppearances: number;
 }

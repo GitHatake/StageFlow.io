@@ -5,17 +5,17 @@ import type { Performance, Member, Warning, PerformanceWithTime, Block } from '.
  */
 export function calculateTimes(performances: Performance[]): PerformanceWithTime[] {
     const sorted = [...performances].sort((a, b) => a.order - b.order);
-    let currentTime = 0;
+    let currentSec = 0;
 
     return sorted.map((perf) => {
-        const startTime = currentTime;
-        const endTime = currentTime + perf.duration;
-        currentTime = endTime;
+        const startSec = currentSec;
+        const endSec = currentSec + perf.durationSec;
+        currentSec = endSec;
 
         return {
             ...perf,
-            startTime,
-            endTime,
+            startSec,
+            endSec,
             warnings: [], // Will be populated by checkWarnings
         };
     });
@@ -31,6 +31,7 @@ export function checkWarnings(
     interval: number
 ): PerformanceWithTime[] {
     const memberMap = new Map(members.map((m) => [m.id, m.name]));
+    const intervalSec = interval * 60;
 
     // Build a map: memberId -> list of { performanceId, startTime, endTime }
     const memberPerformances = new Map<string, { perfId: string; start: number; end: number }[]>();
@@ -42,8 +43,8 @@ export function checkWarnings(
             }
             memberPerformances.get(memberId)!.push({
                 perfId: perf.id,
-                start: perf.startTime,
-                end: perf.endTime,
+                start: perf.startSec,
+                end: perf.endSec,
             });
         }
     }
@@ -60,7 +61,7 @@ export function checkWarnings(
             const curr = appearances[i];
             const gap = curr.start - prev.end;
 
-            if (gap < interval) {
+            if (gap < intervalSec) {
                 const warning: Warning = {
                     performanceId: curr.perfId,
                     memberId,
@@ -138,6 +139,7 @@ export function autoSortPerformances(
     });
 
     // 2. Greedy sort function (optimized for linear execution)
+    const intervalSec = interval * 60;
     const solveGreedy = (
         items: Performance[],
         initialTime: number,
@@ -163,11 +165,11 @@ export function autoSortPerformances(
                     const lastEnd = memberLastEnd.get(memberId);
                     if (lastEnd !== undefined) {
                         const gap = currentTime - lastEnd;
-                        if (gap < interval) {
+                        if (gap < intervalSec) {
                             violations++;
-                            score -= (interval - gap) * 2; // Penalize heavy
+                            score -= (intervalSec - gap) * 2; // Penalize heavy
                         } else {
-                            score += Math.min(gap, interval * 2); // Cap reward
+                            score += Math.min(gap, intervalSec * 2); // Cap reward
                         }
                     } else {
                         score += 50; // Mild bonus for fresh start
@@ -186,7 +188,7 @@ export function autoSortPerformances(
             const chosen = remaining.splice(bestIndex, 1)[0];
             sorted.push(chosen);
 
-            const endTime = currentTime + chosen.duration;
+            const endTime = currentTime + chosen.durationSec;
             for (const memberId of chosen.memberIds) {
                 memberLastEnd.set(memberId, endTime);
             }
@@ -219,45 +221,6 @@ export function autoSortPerformances(
     }
 
     return finalSorted.map(p => p.id);
-}
-
-/**
- * Count total warnings for a given performance order
- */
-export function countWarnings(
-    performances: Performance[],
-    interval: number
-): number {
-    const performancesWithTime = calculateTimes(performances);
-    let totalWarnings = 0;
-
-    // Build member timeline
-    const memberPerformances = new Map<string, { start: number; end: number }[]>();
-
-    for (const perf of performancesWithTime) {
-        for (const memberId of perf.memberIds) {
-            if (!memberPerformances.has(memberId)) {
-                memberPerformances.set(memberId, []);
-            }
-            memberPerformances.get(memberId)!.push({
-                start: perf.startTime,
-                end: perf.endTime,
-            });
-        }
-    }
-
-    // Count violations
-    for (const appearances of memberPerformances.values()) {
-        appearances.sort((a, b) => a.start - b.start);
-        for (let i = 1; i < appearances.length; i++) {
-            const gap = appearances[i].start - appearances[i - 1].end;
-            if (gap < interval) {
-                totalWarnings++;
-            }
-        }
-    }
-
-    return totalWarnings;
 }
 
 /**

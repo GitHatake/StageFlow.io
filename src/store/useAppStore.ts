@@ -3,6 +3,10 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { get, set, del } from 'idb-keyval';
 import type { Event, Member, Performance, AppState, Block } from '../types';
 import { generateId } from '../utils/timeCalculation';
+import { normalizePerformances } from '../utils/dataMigration';
+
+// Version of the persisted state. 1 = performance lengths in seconds (`durationSec`)
+const PERSIST_VERSION = 1;
 
 // Custom storage adapter for idb-keyval
 const storage = {
@@ -321,7 +325,7 @@ export const useAppStore = create<AppStore>()(
                                 ? {
                                     ...e,
                                     members: data.members || e.members,
-                                    performances: data.performances || e.performances,
+                                    performances: data.performances ? normalizePerformances(data.performances) : e.performances,
                                     blocks: data.blocks || e.blocks,
                                     updatedAt: Date.now(),
                                 }
@@ -359,6 +363,7 @@ export const useAppStore = create<AppStore>()(
                                 ? {
                                     ...e,
                                     ...data,
+                                    ...(data.performances ? { performances: normalizePerformances(data.performances) } : {}),
                                     id: e.id, // Keep original ID
                                     updatedAt: Date.now(),
                                 }
@@ -374,6 +379,16 @@ export const useAppStore = create<AppStore>()(
         {
             name: 'stageflow_v2_db', // Changed name to force migration/fresh start
             storage: createJSONStorage(() => storage),
+            version: PERSIST_VERSION,
+            // Convert data saved by older versions (performance lengths in minutes)
+            migrate: (persistedState) => {
+                const state = persistedState as Partial<AppState> | undefined;
+                if (!state || !Array.isArray(state.events)) return state as AppStore;
+                return {
+                    ...state,
+                    events: state.events.map((e) => ({ ...e, performances: normalizePerformances(e.performances) })),
+                } as AppStore;
+            },
             onRehydrateStorage: () => (state) => {
                 state?.setHasHydrated(true);
             },
