@@ -29,7 +29,6 @@ export interface Block {
 export interface Event {
   id: string;
   name: string;
-  interval: number; // minimum rest time in minutes (5, 10, or 15)
   members: Member[];
   performances: Performance[];
   blocks: Block[];
@@ -37,12 +36,16 @@ export interface Event {
   updatedAt: number;
 }
 
-export interface Warning {
+// The same member performs in two adjacent team performances (shown on the second one)
+export interface ConsecutiveWarning {
+  kind: 'consecutive';
   performanceId: string;
   memberId: string;
   memberName: string;
-  gap: number; // actual rest before this performance, in seconds
+  previousPerformanceId: string;
 }
+
+export type Warning = ConsecutiveWarning;
 
 export interface AppState {
   events: Event[];
@@ -68,6 +71,7 @@ export interface MemberTimeline {
     startSec: number;
     endSec: number;
     restBeforeSec: number; // rest time before this appearance (seconds)
+    isConsecutive: boolean; // performs right after their previous appearance (no break between)
   }[];
   totalAppearances: number;
 }

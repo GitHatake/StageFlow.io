@@ -54,7 +54,7 @@ export function PerformanceCard({ performance, members, isDragging, onClick, dra
                         <AlertTriangle size={16} />
                         {performance.warnings.map((w) => (
                             <span key={w.memberId}>
-                                {w.memberName}（休憩不足 {formatDuration(w.gap)}）
+                                {w.memberName}（連続出演）
                             </span>
                         ))}
                     </div>

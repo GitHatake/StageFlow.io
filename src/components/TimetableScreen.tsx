@@ -21,7 +21,8 @@ import { PerformanceCard } from './PerformanceCard';
 import { AddPerformanceModal } from './AddPerformanceModal';
 import { EditPerformanceModal } from './EditPerformanceModal';
 import type { PerformanceWithTime } from '../types';
-import { calculateTimes, checkWarnings, autoSortPerformances } from '../utils/timeCalculation';
+import { calculateTimes } from '../utils/timeCalculation';
+import { autoSortPerformances, checkWarnings } from '../utils/scheduleRules';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { formatClock, formatDuration } from '../utils/duration';
 import { ChevronsUpDown, Plus, Sparkles } from 'lucide-react';
@@ -81,7 +82,7 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
     const performancesWithWarnings = useMemo(() => {
         if (!event) return [];
         const withTime = calculateTimes(event.performances);
-        return checkWarnings(withTime, event.members, event.interval);
+        return checkWarnings(withTime, event.members);
     }, [event]);
 
     const warningCount = useMemo(() => {
@@ -109,7 +110,7 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
     };
 
     const handleAutoSort = () => {
-        const sortedIds = autoSortPerformances(event.performances, event.blocks, event.interval);
+        const sortedIds = autoSortPerformances(event.performances, event.blocks);
         reorderPerformances(event.id, sortedIds);
     };
 

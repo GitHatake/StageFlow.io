@@ -33,7 +33,7 @@ interface AppStore extends AppState {
     setHasHydrated: (state: boolean) => void;
 
     // Event actions
-    createEvent: (name: string, interval: number) => string;
+    createEvent: (name: string) => string;
     updateEvent: (id: string, updates: Partial<Event>) => void;
     deleteEvent: (id: string) => void;
     setCurrentEvent: (id: string | null) => void;
@@ -80,13 +80,12 @@ export const useAppStore = create<AppStore>()(
             currentTab: 'teams',
 
             // Event actions
-            createEvent: (name, interval) => {
+            createEvent: (name) => {
                 const id = generateId();
                 const now = Date.now();
                 const newEvent: Event = {
                     id,
                     name,
-                    interval,
                     members: [],
                     performances: [],
                     blocks: [...DEFAULT_BLOCKS],
@@ -344,7 +343,6 @@ export const useAppStore = create<AppStore>()(
 
                 const data = {
                     name: event.name,
-                    interval: event.interval,
                     members: event.members,
                     performances: event.performances,
                     blocks: event.blocks,
