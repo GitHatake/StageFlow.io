@@ -1,7 +1,9 @@
 import { useMemo, type ReactNode } from 'react';
 import { AlertTriangle, Coffee, Music } from 'lucide-react';
 import { EntryStyleBadge } from './EntryStyle';
+import { StaffSummary } from './StaffSummary';
 import { formatDuration } from '../utils/duration';
+import { describeWarning, hasAnyStaff } from '../utils/staffRoles';
 import type { PerformanceWithTime, Member } from '../types';
 
 interface PerformanceCardProps {
@@ -49,15 +51,21 @@ export function PerformanceCard({ performance, members, isDragging, onClick, dra
                     </div>
                 )}
 
+                {!isBreak && <StaffSummary staff={performance.staff} members={members} />}
+                {!isBreak && onClick && !hasAnyStaff(performance.staff) && (
+                    // 画面だけのヒント（保存画像には含めない）
+                    <div className="perf-card-staff-hint screen-only">タップして裏方（音響・カメラ・MC）を設定</div>
+                )}
+
                 {hasWarning && (
-                    <div className="perf-card-warning">
-                        <AlertTriangle size={16} />
-                        {performance.warnings.map((w) => (
-                            <span key={w.memberId}>
-                                {w.memberName}（連続出演）
-                            </span>
+                    <ul className="perf-card-warning">
+                        {performance.warnings.map((w, i) => (
+                            <li key={`${w.kind}-${w.memberId}-${i}`}>
+                                <AlertTriangle size={14} aria-hidden="true" />
+                                {w.memberName}（{describeWarning(w)}）
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 )}
             </div>
         </div>

@@ -20,6 +20,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { PerformanceCard } from './PerformanceCard';
 import { AddBreakModal } from './AddBreakModal';
 import { EditBreakModal } from './EditBreakModal';
+import { StaffAssignModal } from './StaffAssignModal';
 import type { PerformanceWithTime } from '../types';
 import { calculateTimes } from '../utils/timeCalculation';
 import { autoSortPerformances, checkWarnings } from '../utils/scheduleRules';
@@ -72,6 +73,8 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
     const { reorderPerformances } = useAppStore();
     const [showAddBreakModal, setShowAddBreakModal] = useState(false);
     const [editingBreak, setEditingBreak] = useState<PerformanceWithTime | null>(null);
+    // Team whose backstage roles are being edited (by ID, so the modal always reads the latest data)
+    const [staffTargetId, setStaffTargetId] = useState<string | null>(null);
 
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -131,6 +134,7 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
     const totalDurationSec = performancesWithWarnings.reduce((sum, p) => sum + p.durationSec, 0);
     const teamCount = performancesWithWarnings.filter((p) => p.type === 'team').length;
     const breakCount = performancesWithWarnings.length - teamCount;
+    const staffTargetIndex = staffTargetId ? performancesWithWarnings.findIndex((p) => p.id === staffTargetId) : -1;
 
     return (
         <div className="container" ref={ref}>
@@ -211,7 +215,7 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
                                     <SortableItem
                                         performance={perf}
                                         members={event.members}
-                                        onClick={perf.type === 'break' ? () => setEditingBreak(perf) : undefined}
+                                        onClick={perf.type === 'break' ? () => setEditingBreak(perf) : () => setStaffTargetId(perf.id)}
                                     />
                                 </div>
                             );
@@ -235,6 +239,15 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
                 <EditBreakModal
                     performance={editingBreak}
                     onClose={() => setEditingBreak(null)}
+                />
+            )}
+
+            {staffTargetIndex >= 0 && (
+                <StaffAssignModal
+                    performance={performancesWithWarnings[staffTargetIndex]}
+                    prev={performancesWithWarnings[staffTargetIndex - 1] ?? null}
+                    next={performancesWithWarnings[staffTargetIndex + 1] ?? null}
+                    onClose={() => setStaffTargetId(null)}
                 />
             )}
         </div>

@@ -1,10 +1,22 @@
-import type { Block, Member, Performance, PerformanceWithTime, Warning } from '../types';
+import type {
+    Block,
+    Member,
+    MemberTimeline,
+    Performance,
+    PerformanceWithTime,
+    StaffRole,
+    StaffWarning,
+    Warning,
+} from '../types';
+import { STAFF_ROLES, staffMembers } from './staffRoles';
 
 /**
  * 出演順のルール
  *
  * - 同じメンバーが「隣り合う2つのチーム演目」に続けて出演すると警告（連続出演）
- * - 間に休憩を挟めば連続とはみなさない（休憩は区切りとして扱い、休憩のメンバー設定は判定に使わない）
+ * - 自分が出演する演目の直前・直後の演目で役割（音響・カメラ・MC）を担当すると警告。
+ *   自分が出演する演目そのものの役割も警告（出演中）
+ * - 間に休憩を挟めば連続・直前直後とはみなさない（休憩は区切りとして扱い、休憩のメンバー設定は判定に使わない）
  */
 
 function uniqueIds(ids: readonly string[]): string[] {
@@ -18,9 +30,38 @@ export function findConsecutiveMembers(prev: Performance, next: Performance): st
     return uniqueIds(next.memberIds).filter((id) => prevMembers.has(id));
 }
 
+interface StaffConflict {
+    memberId: string;
+    role: StaffRole;
+    rolePerformanceId: string;
+    ownPerformanceId: string;
+    timing: 'before' | 'after';
+}
+
+/** 隣り合う2つのチーム演目で、出演の直前・直後に役割を担当するメンバー（どちらかが休憩なら空） */
+export function findStaffConflicts(prev: Performance, next: Performance): StaffConflict[] {
+    if (prev.type !== 'team' || next.type !== 'team') return [];
+    const conflicts: StaffConflict[] = [];
+    for (const { role } of STAFF_ROLES) {
+        // prev で役割 → next で出演: 出演の直前に役割
+        for (const memberId of staffMembers(prev.staff, role)) {
+            if (next.memberIds.includes(memberId)) {
+                conflicts.push({ memberId, role, rolePerformanceId: prev.id, ownPerformanceId: next.id, timing: 'before' });
+            }
+        }
+        // prev で出演 → next で役割: 出演の直後に役割
+        for (const memberId of staffMembers(next.staff, role)) {
+            if (prev.memberIds.includes(memberId)) {
+                conflicts.push({ memberId, role, rolePerformanceId: next.id, ownPerformanceId: prev.id, timing: 'after' });
+            }
+        }
+    }
+    return conflicts;
+}
+
 /** prev の直後に next を置いたときに発生する警告の数（自動調整の評価に使う） */
 export function adjacencyCost(prev: Performance, next: Performance): number {
-    return findConsecutiveMembers(prev, next).length;
+    return findConsecutiveMembers(prev, next).length + findStaffConflicts(prev, next).length;
 }
 
 /**
@@ -29,19 +70,101 @@ export function adjacencyCost(prev: Performance, next: Performance): number {
  */
 export function checkWarnings(performances: PerformanceWithTime[], members: Member[]): PerformanceWithTime[] {
     const memberNames = new Map(members.map((m) => [m.id, m.name]));
+    const nameOf = (memberId: string) => memberNames.get(memberId) || '不明なメンバー';
+    const toStaffWarning = (c: StaffConflict): StaffWarning => ({
+        kind: 'staff',
+        performanceId: c.rolePerformanceId,
+        memberId: c.memberId,
+        memberName: nameOf(c.memberId),
+        role: c.role,
+        timing: c.timing,
+        ownPerformanceId: c.ownPerformanceId,
+    });
 
     return performances.map((perf, index) => {
         const prev = index > 0 ? performances[index - 1] : null;
-        const warnings: Warning[] = prev
-            ? findConsecutiveMembers(prev, perf).map((memberId) => ({
-                kind: 'consecutive' as const,
-                performanceId: perf.id,
-                memberId,
-                memberName: memberNames.get(memberId) || '不明なメンバー',
-                previousPerformanceId: prev.id,
-            }))
-            : [];
+        const next = index < performances.length - 1 ? performances[index + 1] : null;
+        const warnings: Warning[] = [];
+
+        if (prev) {
+            for (const memberId of findConsecutiveMembers(prev, perf)) {
+                warnings.push({
+                    kind: 'consecutive',
+                    performanceId: perf.id,
+                    memberId,
+                    memberName: nameOf(memberId),
+                    previousPerformanceId: prev.id,
+                });
+            }
+        }
+
+        // 役割の警告は、役割を担当する演目の側に付ける
+        if (perf.type === 'team') {
+            for (const { role } of STAFF_ROLES) {
+                for (const memberId of staffMembers(perf.staff, role)) {
+                    if (perf.memberIds.includes(memberId)) {
+                        warnings.push({
+                            kind: 'staff',
+                            performanceId: perf.id,
+                            memberId,
+                            memberName: nameOf(memberId),
+                            role,
+                            timing: 'same',
+                            ownPerformanceId: perf.id,
+                        });
+                    }
+                }
+            }
+        }
+        const adjacentConflicts = [
+            ...(prev ? findStaffConflicts(prev, perf) : []),
+            ...(next ? findStaffConflicts(perf, next) : []),
+        ].filter((c) => c.rolePerformanceId === perf.id);
+        warnings.push(...adjacentConflicts.map(toStaffWarning));
+
         return { ...perf, warnings };
+    });
+}
+
+/**
+ * メンバーごとの予定（出演と役割）を出演順に並べる。
+ * performances は checkWarnings の戻り値（出演順・警告付き）を渡す。休憩は予定に含めない。
+ */
+export function buildMemberTimelines(performances: PerformanceWithTime[], members: Member[]): MemberTimeline[] {
+    return members.map((member) => {
+        const entries: MemberTimeline['entries'] = [];
+        for (const perf of performances) {
+            if (perf.type !== 'team') continue;
+            const base = {
+                performanceId: perf.id,
+                performanceTitle: perf.title,
+                startSec: perf.startSec,
+                endSec: perf.endSec,
+            };
+            if (perf.memberIds.includes(member.id)) {
+                entries.push({
+                    ...base,
+                    kind: 'perform',
+                    warnings: perf.warnings.filter((w) => w.kind === 'consecutive' && w.memberId === member.id),
+                });
+            }
+            for (const { role } of STAFF_ROLES) {
+                if (staffMembers(perf.staff, role).includes(member.id)) {
+                    entries.push({
+                        ...base,
+                        kind: role,
+                        warnings: perf.warnings.filter((w) => w.kind === 'staff' && w.memberId === member.id && w.role === role),
+                    });
+                }
+            }
+        }
+        return {
+            memberId: member.id,
+            memberName: member.name,
+            entries,
+            totalAppearances: entries.filter((e) => e.kind === 'perform').length,
+            totalRoles: entries.filter((e) => e.kind !== 'perform').length,
+        };
     });
 }
 

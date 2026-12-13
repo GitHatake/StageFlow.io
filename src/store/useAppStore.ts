@@ -1,9 +1,17 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { get, set, del } from 'idb-keyval';
-import type { Event, Member, Performance, AppState, Block } from '../types';
+import type { Event, Member, Performance, AppState, Block, StaffAssignments } from '../types';
 import { generateId } from '../utils/timeCalculation';
 import { normalizePerformances } from '../utils/dataMigration';
+import { normalizeStaff } from '../utils/staffRoles';
+
+function removeMemberFromStaff(staff: StaffAssignments, memberId: string): StaffAssignments | undefined {
+    const filtered = Object.fromEntries(
+        Object.entries(staff).map(([role, ids]) => [role, (ids ?? []).filter((id) => id !== memberId)])
+    );
+    return normalizeStaff(filtered);
+}
 
 // Version of the persisted state. 1 = performance lengths in seconds (`durationSec`)
 const PERSIST_VERSION = 1;
@@ -159,10 +167,11 @@ export const useAppStore = create<AppStore>()(
                             ? {
                                 ...e,
                                 members: e.members.filter((m) => m.id !== memberId),
-                                // Also remove from all performances
+                                // Also remove from all performances and their backstage roles
                                 performances: e.performances.map((p) => ({
                                     ...p,
                                     memberIds: p.memberIds.filter((id) => id !== memberId),
+                                    staff: p.staff ? removeMemberFromStaff(p.staff, memberId) : p.staff,
                                 })),
                                 updatedAt: Date.now(),
                             }
