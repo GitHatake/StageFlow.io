@@ -517,52 +517,6 @@ h3 {
   /* Ensure touches on the side don't trigger drag immediately/accidentally on edge cards */
 }
 
-/* Interval selector */
-.interval-options {
-  display: flex;
-  gap: var(--spacing-sm);
-  flex-wrap: wrap;
-}
-
-.interval-option {
-  flex: 1;
-  min-width: 80px;
-  padding: var(--spacing-md);
-  background-color: var(--color-surface);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  text-align: center;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.interval-option:hover {
-  border-color: var(--color-primary);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
-}
-
-.interval-option.selected {
-  border-color: var(--color-primary);
-  background-color: var(--color-primary);
-}
-
-.interval-option.selected .interval-option-value,
-.interval-option.selected .interval-option-label {
-  color: white;
-}
-
-.interval-option-value {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--color-primary);
-}
-
-.interval-option-label {
-  font-size: 0.875rem;
-  color: var(--color-text-secondary);
-}
-
 /* Floating Action Button */
 .fab {
   position: fixed;
