@@ -438,6 +438,13 @@ h3 {
   color: var(--color-text);
 }
 
+/* Keep "4分30秒" on one line even when the title is long */
+.perf-card-duration {
+  flex-shrink: 0;
+  margin-left: var(--spacing-sm);
+  white-space: nowrap;
+}
+
 /* Card with a drag handle on the left edge (timetable reordering) */
 .perf-card.has-handle {
   display: flex;
