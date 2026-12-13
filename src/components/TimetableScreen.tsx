@@ -18,14 +18,14 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { PerformanceCard } from './PerformanceCard';
-import { AddPerformanceModal } from './AddPerformanceModal';
-import { EditPerformanceModal } from './EditPerformanceModal';
+import { AddBreakModal } from './AddBreakModal';
+import { EditBreakModal } from './EditBreakModal';
 import type { PerformanceWithTime } from '../types';
 import { calculateTimes } from '../utils/timeCalculation';
 import { autoSortPerformances, checkWarnings } from '../utils/scheduleRules';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { formatClock, formatDuration } from '../utils/duration';
-import { ChevronsUpDown, Plus, Sparkles } from 'lucide-react';
+import { ChevronsUpDown, Coffee, Sparkles } from 'lucide-react';
 
 interface SortableItemProps {
     performance: PerformanceWithTime;
@@ -70,8 +70,8 @@ function SortableItem({ performance, members, onClick }: SortableItemProps) {
 export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
     const event = useCurrentEvent();
     const { reorderPerformances } = useAppStore();
-    const [showAddModal, setShowAddModal] = useState(false);
-    const [editingPerformance, setEditingPerformance] = useState<PerformanceWithTime | null>(null);
+    const [showAddBreakModal, setShowAddBreakModal] = useState(false);
+    const [editingBreak, setEditingBreak] = useState<PerformanceWithTime | null>(null);
 
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -129,6 +129,8 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
     }
 
     const totalDurationSec = performancesWithWarnings.reduce((sum, p) => sum + p.durationSec, 0);
+    const teamCount = performancesWithWarnings.filter((p) => p.type === 'team').length;
+    const breakCount = performancesWithWarnings.length - teamCount;
 
     return (
         <div className="container" ref={ref}>
@@ -137,7 +139,7 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
                 <div className="flex items-center justify-between" style={{ marginBottom: 'var(--spacing-md)', flexWrap: 'wrap', gap: '8px' }}>
                     <div>
                         <div style={{ fontWeight: 600 }}>
-                            {performancesWithWarnings.length}チーム
+                            {teamCount}チーム{breakCount > 0 ? `・休憩${breakCount}` : ''}
                         </div>
                         <div style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
                             合計 {formatDuration(totalDurationSec)}
@@ -158,10 +160,10 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
                             <button
                                 className="btn btn-rich btn-rich-primary"
                                 style={{ fontSize: '0.875rem', padding: '8px 16px', whiteSpace: 'nowrap' }}
-                                onClick={() => setShowAddModal(true)}
+                                onClick={() => setShowAddBreakModal(true)}
                             >
-                                <Plus size={16} />
-                                演目を追加
+                                <Coffee size={16} />
+                                休憩を追加
                             </button>
                         </div>
                     </div>
@@ -209,7 +211,7 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
                                     <SortableItem
                                         performance={perf}
                                         members={event.members}
-                                        onClick={perf.type === 'break' ? () => setEditingPerformance(perf) : undefined}
+                                        onClick={perf.type === 'break' ? () => setEditingBreak(perf) : undefined}
                                     />
                                 </div>
                             );
@@ -225,18 +227,15 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
                 </SortableContext>
             </DndContext>
 
-            {showAddModal && (
-                <AddPerformanceModal onClose={() => setShowAddModal(false)} />
+            {showAddBreakModal && (
+                <AddBreakModal onClose={() => setShowAddBreakModal(false)} />
             )}
 
-            {editingPerformance && (
-                <div style={{ position: 'fixed', zIndex: 1000 }}>
-                    <div className="modal-overlay" onClick={() => setEditingPerformance(null)}></div>
-                    <EditPerformanceModal
-                        performance={editingPerformance}
-                        onClose={() => setEditingPerformance(null)}
-                    />
-                </div>
+            {editingBreak && (
+                <EditBreakModal
+                    performance={editingBreak}
+                    onClose={() => setEditingBreak(null)}
+                />
             )}
         </div>
     );
