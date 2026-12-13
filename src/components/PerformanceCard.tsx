@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { AlertTriangle, Coffee, Music } from 'lucide-react';
 import { EntryStyleBadge } from './EntryStyle';
+import { formatDuration } from '../utils/duration';
 import type { PerformanceWithTime, Member } from '../types';
 
 interface PerformanceCardProps {
@@ -39,7 +40,7 @@ export function PerformanceCard({ performance, members, isDragging, onClick, dra
                         <span className="perf-card-title">{performance.title || '無題'}</span>
                         {!isBreak && <EntryStyleBadge value={performance.entryStyle} />}
                     </div>
-                    <span className="perf-card-duration">{performance.duration}分</span>
+                    <span className="perf-card-duration">{formatDuration(performance.durationSec)}</span>
                 </div>
 
                 {memberNames && (
@@ -53,7 +54,7 @@ export function PerformanceCard({ performance, members, isDragging, onClick, dra
                         <AlertTriangle size={16} />
                         {performance.warnings.map((w) => (
                             <span key={w.memberId}>
-                                {w.memberName}（休憩不足 {w.gap}分）
+                                {w.memberName}（休憩不足 {formatDuration(w.gap)}）
                             </span>
                         ))}
                     </div>

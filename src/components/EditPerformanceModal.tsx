@@ -3,6 +3,7 @@ import { X, Coffee, Music, Trash2 } from 'lucide-react';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { EntryStyleSelector } from './EntryStyle';
+import { DurationInput } from './DurationInput';
 import { normalizeEntryStyle } from '../utils/entryStyle';
 import type { EntryStyle, Performance } from '../types';
 
@@ -18,7 +19,7 @@ export function EditPerformanceModal({ performance, onClose }: EditPerformanceMo
 
     const [type, setType] = useState<'team' | 'break'>(performance.type);
     const [title, setTitle] = useState(performance.title);
-    const [duration, setDuration] = useState(performance.duration);
+    const [durationSec, setDurationSec] = useState(performance.durationSec);
     const [selectedMembers, setSelectedMembers] = useState<string[]>(performance.memberIds);
     const [entryStyle, setEntryStyle] = useState<EntryStyle | undefined>(normalizeEntryStyle(performance.entryStyle));
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -26,7 +27,7 @@ export function EditPerformanceModal({ performance, onClose }: EditPerformanceMo
     useEffect(() => {
         setType(performance.type);
         setTitle(performance.title);
-        setDuration(performance.duration);
+        setDurationSec(performance.durationSec);
         setSelectedMembers(performance.memberIds);
         setEntryStyle(normalizeEntryStyle(performance.entryStyle));
     }, [performance]);
@@ -37,7 +38,7 @@ export function EditPerformanceModal({ performance, onClose }: EditPerformanceMo
         updatePerformance(event.id, performance.id, {
             type,
             title: title || (type === 'break' ? '休憩・MC' : '新規チーム'),
-            duration,
+            durationSec,
             memberIds: selectedMembers,
             entryStyle: type === 'team' ? entryStyle : undefined,
         });
@@ -105,17 +106,7 @@ export function EditPerformanceModal({ performance, onClose }: EditPerformanceMo
                 {/* Duration */}
                 <div className="form-group">
                     <label className="form-label">所要時間</label>
-                    <div className="flex items-center gap-sm">
-                        <input
-                            type="number"
-                            className="input"
-                            value={duration}
-                            onChange={(e) => setDuration(Math.max(1, parseInt(e.target.value) || 1))}
-                            min={1}
-                            style={{ width: '100px' }}
-                        />
-                        <span>分</span>
-                    </div>
+                    <DurationInput valueSec={durationSec} onChange={setDurationSec} />
                 </div>
 
                 {/* Entry style (team only) */}
@@ -169,6 +160,7 @@ export function EditPerformanceModal({ performance, onClose }: EditPerformanceMo
                                 className="btn btn-primary btn-lg"
                                 style={{ flex: 1 }}
                                 onClick={handleSave}
+                                disabled={durationSec <= 0}
                             >
                                 保存する
                             </button>

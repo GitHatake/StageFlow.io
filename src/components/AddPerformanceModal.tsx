@@ -3,6 +3,8 @@ import { X, Coffee, Music } from 'lucide-react';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { EntryStyleSelector } from './EntryStyle';
+import { DurationInput } from './DurationInput';
+import { DEFAULT_DURATION_SEC } from '../utils/duration';
 import type { EntryStyle, Performance } from '../types';
 
 interface AddPerformanceModalProps {
@@ -16,7 +18,7 @@ export function AddPerformanceModal({ onClose }: AddPerformanceModalProps) {
 
     const [type, setType] = useState<'team' | 'break'>('team');
     const [title, setTitle] = useState('');
-    const [duration, setDuration] = useState(5);
+    const [durationSec, setDurationSec] = useState(DEFAULT_DURATION_SEC);
     const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
     const [preferredBlock, setPreferredBlock] = useState('');
     const [entryStyle, setEntryStyle] = useState<EntryStyle | undefined>(undefined);
@@ -27,7 +29,7 @@ export function AddPerformanceModal({ onClose }: AddPerformanceModalProps) {
         const perf: Omit<Performance, 'id' | 'order'> = {
             type,
             title: title || (type === 'break' ? '休憩・MC' : '新規チーム'),
-            duration,
+            durationSec,
             memberIds: selectedMembers,
             preferredBlock: type === 'team' ? preferredBlock : '',
             entryStyle: type === 'team' ? entryStyle : undefined,
@@ -92,17 +94,7 @@ export function AddPerformanceModal({ onClose }: AddPerformanceModalProps) {
                 {/* Duration */}
                 <div className="form-group">
                     <label className="form-label">所要時間</label>
-                    <div className="flex items-center gap-sm">
-                        <input
-                            type="number"
-                            className="input"
-                            value={duration}
-                            onChange={(e) => setDuration(Math.max(1, parseInt(e.target.value) || 1))}
-                            min={1}
-                            style={{ width: '100px' }}
-                        />
-                        <span>分</span>
-                    </div>
+                    <DurationInput valueSec={durationSec} onChange={setDurationSec} />
                 </div>
 
                 {/* Preferred Block (team only) */}
@@ -164,6 +156,7 @@ export function AddPerformanceModal({ onClose }: AddPerformanceModalProps) {
                     className="btn btn-primary btn-lg"
                     style={{ width: '100%', marginTop: 'var(--spacing-md)' }}
                     onClick={handleSubmit}
+                    disabled={durationSec <= 0}
                 >
                     追加する
                 </button>

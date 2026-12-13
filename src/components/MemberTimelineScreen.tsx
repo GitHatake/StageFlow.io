@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useCurrentEvent, useAppStore } from '../store/useAppStore';
 import { calculateTimes } from '../utils/timeCalculation';
+import { formatClock, formatDuration } from '../utils/duration';
 import { Plus, Edit2, Trash2, Check, UserCog } from 'lucide-react';
 import type { MemberTimeline } from '../types';
 
@@ -51,13 +52,13 @@ export function MemberTimelineScreen() {
             const appearances = performancesWithTime
                 .filter(p => p.memberIds.includes(member.id))
                 .map((perf, index, arr) => {
-                    const prevEnd = index > 0 ? arr[index - 1].endTime : 0;
+                    const prevEnd = index > 0 ? arr[index - 1].endSec : 0;
                     return {
                         performanceId: perf.id,
                         performanceTitle: perf.title,
-                        startTime: perf.startTime,
-                        endTime: perf.endTime,
-                        restBefore: perf.startTime - prevEnd,
+                        startSec: perf.startSec,
+                        endSec: perf.endSec,
+                        restBeforeSec: perf.startSec - prevEnd,
                     };
                 });
 
@@ -75,7 +76,8 @@ export function MemberTimelineScreen() {
 
     if (!event) return null;
 
-    const totalDuration = event.performances.reduce((sum, p) => sum + p.duration, 0);
+    const totalDuration = event.performances.reduce((sum, p) => sum + p.durationSec, 0);
+    const intervalSec = event.interval * 60;
 
     if (memberTimelines.length === 0) {
         return (
@@ -183,15 +185,15 @@ export function MemberTimelineScreen() {
                     <div className="member-timeline-bar">
                         {timeline.appearances.map((app, index) => {
                             // Calculate segment widths
-                            const prevEnd = index > 0 ? timeline.appearances[index - 1].endTime : 0;
+                            const prevEnd = index > 0 ? timeline.appearances[index - 1].endSec : 0;
                             const restWidth = totalDuration > 0
-                                ? ((app.startTime - prevEnd) / totalDuration) * 100
+                                ? ((app.startSec - prevEnd) / totalDuration) * 100
                                 : 0;
                             const activeWidth = totalDuration > 0
-                                ? ((app.endTime - app.startTime) / totalDuration) * 100
+                                ? ((app.endSec - app.startSec) / totalDuration) * 100
                                 : 0;
 
-                            const isWarning = app.restBefore < event.interval && index > 0;
+                            const isWarning = app.restBeforeSec < intervalSec && index > 0;
 
                             return (
                                 <div key={app.performanceId} style={{ display: 'contents' }}>
@@ -200,9 +202,9 @@ export function MemberTimelineScreen() {
                                         <div
                                             className={`member-timeline-segment rest ${isWarning ? 'warning' : ''}`}
                                             style={{ width: `${restWidth}%` }}
-                                            title={`休憩 ${app.restBefore}分`}
+                                            title={`休憩 ${formatDuration(app.restBeforeSec)}`}
                                         >
-                                            {restWidth > 8 && `${app.restBefore}m`}
+                                            {restWidth > 8 && `${Math.round(app.restBeforeSec / 60)}m`}
                                         </div>
                                     )}
                                     {/* Active segment */}
@@ -221,7 +223,7 @@ export function MemberTimelineScreen() {
                     {/* Details */}
                     <div className="member-timeline-details">
                         {timeline.appearances.map((app, index) => {
-                            const isWarning = app.restBefore < event.interval && index > 0;
+                            const isWarning = app.restBeforeSec < intervalSec && index > 0;
                             return (
                                 <div
                                     key={app.performanceId}
@@ -233,14 +235,14 @@ export function MemberTimelineScreen() {
                                     }}
                                 >
                                     <span>
-                                        {formatTime(app.startTime)} - {formatTime(app.endTime)}: {app.performanceTitle}
+                                        {formatClock(app.startSec)} - {formatClock(app.endSec)}: {app.performanceTitle}
                                     </span>
                                     {index > 0 && (
                                         <span style={{
                                             color: isWarning ? 'var(--color-warning)' : 'inherit',
                                             fontWeight: isWarning ? 600 : 400
                                         }}>
-                                            {isWarning && '⚠️ '}休憩{app.restBefore}分
+                                            {isWarning && '⚠️ '}休憩{formatDuration(app.restBeforeSec)}
                                         </span>
                                     )}
                                 </div>
@@ -251,10 +253,4 @@ export function MemberTimelineScreen() {
             ))}
         </div>
     );
-}
-
-function formatTime(minutes: number): string {
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    return `${h}:${m.toString().padStart(2, '0')}`;
 }

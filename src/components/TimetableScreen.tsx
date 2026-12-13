@@ -23,6 +23,7 @@ import { EditPerformanceModal } from './EditPerformanceModal';
 import type { PerformanceWithTime } from '../types';
 import { calculateTimes, checkWarnings, autoSortPerformances } from '../utils/timeCalculation';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
+import { formatClock, formatDuration } from '../utils/duration';
 import { ChevronsUpDown, Plus, Sparkles } from 'lucide-react';
 
 interface SortableItemProps {
@@ -126,9 +127,7 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
         );
     }
 
-    const totalDuration = performancesWithWarnings.reduce((sum, p) => sum + p.duration, 0);
-    const hours = Math.floor(totalDuration / 60);
-    const minutes = totalDuration % 60;
+    const totalDurationSec = performancesWithWarnings.reduce((sum, p) => sum + p.durationSec, 0);
 
     return (
         <div className="container" ref={ref}>
@@ -140,7 +139,7 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
                             {performancesWithWarnings.length}チーム
                         </div>
                         <div style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
-                            合計 {hours > 0 ? `${hours}時間` : ''}{minutes}分
+                            合計 {formatDuration(totalDurationSec)}
                         </div>
                     </div>
                     <div className="flex items-center gap-sm">
@@ -204,7 +203,7 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
 
                                     {/* Time marker */}
                                     <div className="time-marker">
-                                        {formatTime(perf.startTime)}
+                                        {formatClock(perf.startSec)}
                                     </div>
                                     <SortableItem
                                         performance={perf}
@@ -217,7 +216,7 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
                         {/* End time marker */}
                         {performancesWithWarnings.length > 0 && (
                             <div className="time-marker">
-                                {formatTime(performancesWithWarnings[performancesWithWarnings.length - 1].endTime)}
+                                {formatClock(performancesWithWarnings[performancesWithWarnings.length - 1].endSec)}
                                 <span style={{ marginLeft: '8px', fontWeight: 500 }}>終了</span>
                             </div>
                         )}
@@ -243,9 +242,3 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
 });
 
 TimetableScreen.displayName = 'TimetableScreen';
-
-function formatTime(minutes: number): string {
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    return `${h}:${m.toString().padStart(2, '0')}`;
-}

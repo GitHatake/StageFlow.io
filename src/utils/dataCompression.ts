@@ -7,13 +7,17 @@ import type { Event, Performance, Member, Block, EntryStyle } from '../types';
 // b: names only.
 // p: [type, title, duration, memberIndices, preferredBlockIndex, entryStyleCode?]
 //    entryStyleCode is written only when set, so QR codes stay small and old codes (5 items) still load.
+// v: format version. 2 = duration in seconds. Missing (codes from older versions) = duration in minutes.
 interface MinifiedEvent {
+    v?: number; // format version
     n: string; // name
     i: number; // interval
     m: string[]; // member names
     p: [number, string, number, number[], number, number?][]; // performances
     b: string[]; // block names
 }
+
+const FORMAT_VERSION = 2;
 
 const TYPE_MAP: { [key: string]: number } = {
     'team': 0,
@@ -52,6 +56,7 @@ export function compressEventData(event: Event): string {
     });
 
     const minified: MinifiedEvent = {
+        v: FORMAT_VERSION,
         n: event.name,
         i: event.interval,
         m: memberNames,
@@ -60,7 +65,7 @@ export function compressEventData(event: Event): string {
             const base: [number, string, number, number[], number] = [
                 TYPE_MAP[perf.type] ?? 0,
                 perf.title,
-                perf.duration,
+                perf.durationSec,
                 perf.memberIds.map(id => memberIdMap.get(id) ?? -1).filter(idx => idx !== -1),
                 perf.preferredBlock ? (blockIdMap.get(perf.preferredBlock) ?? -1) : -1
             ];
@@ -107,6 +112,9 @@ export function decompressEventData(base64: string): Partial<Event> | null {
             order: index
         }));
 
+        // Older codes stored durations in minutes
+        const durationToSec = (minified.v ?? 1) >= 2 ? 1 : 60;
+
         // Reconstruct Performances
         const performances: Performance[] = minified.p.map(([typeCode, title, duration, memberIndices, blockIndex, entryStyleCode], index) => {
             // Map indices back to new IDs
@@ -117,7 +125,7 @@ export function decompressEventData(base64: string): Partial<Event> | null {
                 id: uuidv4(),
                 type: TYPE_MAP_REV[typeCode] || 'team',
                 title,
-                duration,
+                durationSec: Math.round(duration * durationToSec),
                 memberIds,
                 preferredBlock,
                 entryStyle: entryStyleCode !== undefined ? ENTRY_STYLE_MAP_REV[entryStyleCode] : undefined,

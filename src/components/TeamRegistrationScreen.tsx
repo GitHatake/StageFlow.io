@@ -4,12 +4,14 @@ import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { DataManagementModal } from './DataManagementModal';
 import { EntryStyleBadge, EntryStyleSelector } from './EntryStyle';
+import { DurationInput } from './DurationInput';
+import { DEFAULT_DURATION_SEC, formatDuration } from '../utils/duration';
 import { normalizeEntryStyle } from '../utils/entryStyle';
 import type { EntryStyle, Performance } from '../types';
 
 interface TeamFormData {
     title: string;
-    duration: number;
+    durationSec: number;
     memberIds: string[];
     preferredBlock: string;
     entryStyle: EntryStyle | undefined;
@@ -28,7 +30,7 @@ function TeamAddEditModal({
 
     const [formData, setFormData] = useState<TeamFormData>({
         title: editingTeam?.title || '',
-        duration: editingTeam?.duration || 5,
+        durationSec: editingTeam?.durationSec || DEFAULT_DURATION_SEC,
         memberIds: editingTeam?.memberIds || [],
         preferredBlock: editingTeam?.preferredBlock || '',
         entryStyle: normalizeEntryStyle(editingTeam?.entryStyle),
@@ -50,7 +52,7 @@ function TeamAddEditModal({
             updatePerformance(event.id, editingTeam.id, {
                 type: 'team',
                 title: formData.title || '新規チーム',
-                duration: formData.duration,
+                durationSec: formData.durationSec,
                 memberIds: formData.memberIds,
                 preferredBlock: formData.preferredBlock,
                 entryStyle: formData.entryStyle,
@@ -59,7 +61,7 @@ function TeamAddEditModal({
             addPerformance(event.id, {
                 type: 'team',
                 title: formData.title || '新規チーム',
-                duration: formData.duration,
+                durationSec: formData.durationSec,
                 memberIds: formData.memberIds,
                 preferredBlock: formData.preferredBlock,
                 entryStyle: formData.entryStyle,
@@ -94,17 +96,10 @@ function TeamAddEditModal({
 
                 {/* 演目時間 */}
                 <div className="form-group">
-                    <label className="form-label">演目時間（分）</label>
-                    <input
-                        type="number"
-                        className="input"
-                        min={1}
-                        max={60}
-                        value={formData.duration}
-                        onChange={(e) => setFormData(prev => ({
-                            ...prev,
-                            duration: Math.max(1, parseInt(e.target.value) || 5)
-                        }))}
+                    <label className="form-label">演目時間</label>
+                    <DurationInput
+                        valueSec={formData.durationSec}
+                        onChange={(durationSec) => setFormData(prev => ({ ...prev, durationSec }))}
                     />
                 </div>
 
@@ -163,6 +158,7 @@ function TeamAddEditModal({
                     className="btn btn-primary btn-lg"
                     style={{ width: '100%' }}
                     onClick={handleSubmit}
+                    disabled={formData.durationSec <= 0}
                 >
                     {editingTeam ? '保存' : '追加'}
                 </button>
@@ -285,7 +281,7 @@ export function TeamRegistrationScreen() {
                                 </div>
                             </div>
                             <div className="team-card-info">
-                                <span><Clock size={14} style={{ verticalAlign: 'middle' }} /> {team.duration}分</span>
+                                <span><Clock size={14} style={{ verticalAlign: 'middle' }} /> {formatDuration(team.durationSec)}</span>
                                 <span>
                                     <Users size={14} style={{ verticalAlign: 'middle' }} />
                                     {team.memberIds.length > 0
