@@ -149,7 +149,8 @@ export const TimetableScreen = forwardRef<HTMLDivElement>((_, ref) => {
                             合計 {formatDuration(totalDurationSec)}
                         </div>
                     </div>
-                    <div className="flex items-center gap-sm">
+                    {/* Editing buttons are not included in the saved image */}
+                    <div className="flex items-center gap-sm screen-only">
                         <div className="flex gap-sm" style={{ flexWrap: 'wrap' }}>
                             {warningCount > 0 && (
                                 <button
