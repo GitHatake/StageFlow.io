@@ -1,10 +1,15 @@
 import { useState, useMemo } from 'react';
 import { useCurrentEvent, useAppStore } from '../store/useAppStore';
 import { calculateTimes } from '../utils/timeCalculation';
-import { checkWarnings } from '../utils/scheduleRules';
-import { formatClock, formatDuration } from '../utils/duration';
+import { buildMemberTimelines, checkWarnings } from '../utils/scheduleRules';
+import { formatClock } from '../utils/duration';
+import { STAFF_ROLE_LABELS, describeWarning } from '../utils/staffRoles';
 import { Plus, Edit2, Trash2, Check, UserCog } from 'lucide-react';
-import type { MemberTimeline } from '../types';
+import type { MemberScheduleEntry } from '../types';
+
+function entryLabel(entry: MemberScheduleEntry): string {
+    return entry.kind === 'perform' ? '出演' : STAFF_ROLE_LABELS[entry.kind];
+}
 
 export function MemberTimelineScreen() {
     const event = useCurrentEvent();
@@ -46,34 +51,11 @@ export function MemberTimelineScreen() {
         if (!event || event.performances.length === 0) return [];
 
         const performancesWithWarnings = checkWarnings(calculateTimes(event.performances), event.members);
-        const timelines: MemberTimeline[] = [];
 
-        // Build timeline for each member (breaks are not appearances)
-        for (const member of event.members) {
-            const appearances = performancesWithWarnings
-                .filter(p => p.type === 'team' && p.memberIds.includes(member.id))
-                .map((perf, index, arr) => {
-                    const prevEnd = index > 0 ? arr[index - 1].endSec : 0;
-                    return {
-                        performanceId: perf.id,
-                        performanceTitle: perf.title,
-                        startSec: perf.startSec,
-                        endSec: perf.endSec,
-                        restBeforeSec: perf.startSec - prevEnd,
-                        isConsecutive: perf.warnings.some(w => w.kind === 'consecutive' && w.memberId === member.id),
-                    };
-                });
-
-            timelines.push({
-                memberId: member.id,
-                memberName: member.name,
-                appearances,
-                totalAppearances: appearances.length,
-            });
-        }
-
-        // Sort by appearance count (descending)
-        return timelines.sort((a, b) => b.totalAppearances - a.totalAppearances);
+        // Most appearances first, then most roles
+        return buildMemberTimelines(performancesWithWarnings, event.members).sort(
+            (a, b) => b.totalAppearances - a.totalAppearances || b.totalRoles - a.totalRoles
+        );
     }, [event]);
 
     if (!event) return null;
@@ -110,7 +92,7 @@ export function MemberTimelineScreen() {
                 </div>
                 {!isManageMode && (
                     <p style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', marginBottom: 'var(--spacing-md)' }}>
-                        出演回数が多い順に表示（⚠️ は連続出演）
+                        出演回数が多い順に表示。⚠️ は連続出演、または出演の直前・直後（出演中）の役割です。
                     </p>
                 )}
 
@@ -178,44 +160,24 @@ export function MemberTimelineScreen() {
                             </div>
                         )}
                         <span className="member-timeline-count">
-                            {timeline.totalAppearances}回出演
+                            {timeline.totalAppearances}回出演{timeline.totalRoles > 0 && ` / 役割${timeline.totalRoles}`}
                         </span>
                     </div>
 
-                    {/* Visual timeline bar */}
+                    {/* Visual timeline bar: performances and roles placed at their time in the event */}
                     <div className="member-timeline-bar">
-                        {timeline.appearances.map((app, index) => {
-                            // Calculate segment widths
-                            const prevEnd = index > 0 ? timeline.appearances[index - 1].endSec : 0;
-                            const restWidth = totalDuration > 0
-                                ? ((app.startSec - prevEnd) / totalDuration) * 100
-                                : 0;
-                            const activeWidth = totalDuration > 0
-                                ? ((app.endSec - app.startSec) / totalDuration) * 100
-                                : 0;
-
-                            const isWarning = app.isConsecutive;
-
+                        {timeline.entries.map((entry) => {
+                            const left = totalDuration > 0 ? (entry.startSec / totalDuration) * 100 : 0;
+                            const width = totalDuration > 0 ? ((entry.endSec - entry.startSec) / totalDuration) * 100 : 0;
+                            const label = entry.kind === 'perform' ? entry.performanceTitle.slice(0, 6) : entryLabel(entry);
                             return (
-                                <div key={app.performanceId} style={{ display: 'contents' }}>
-                                    {/* Rest segment */}
-                                    {restWidth > 0 && (
-                                        <div
-                                            className={`member-timeline-segment rest ${isWarning ? 'warning' : ''}`}
-                                            style={{ width: `${restWidth}%` }}
-                                            title={`休憩 ${formatDuration(app.restBeforeSec)}`}
-                                        >
-                                            {restWidth > 8 && `${Math.round(app.restBeforeSec / 60)}m`}
-                                        </div>
-                                    )}
-                                    {/* Active segment */}
-                                    <div
-                                        className="member-timeline-segment active"
-                                        style={{ width: `${activeWidth}%` }}
-                                        title={app.performanceTitle}
-                                    >
-                                        {activeWidth > 10 && app.performanceTitle.slice(0, 6)}
-                                    </div>
+                                <div
+                                    key={`${entry.performanceId}-${entry.kind}`}
+                                    className={`member-timeline-segment ${entry.kind === 'perform' ? 'active' : 'role'} ${entry.warnings.length > 0 ? 'warning' : ''}`}
+                                    style={{ left: `${left}%`, width: `${width}%` }}
+                                    title={`${entry.performanceTitle}（${entryLabel(entry)}）`}
+                                >
+                                    {width > 10 && label}
                                 </div>
                             );
                         })}
@@ -223,28 +185,23 @@ export function MemberTimelineScreen() {
 
                     {/* Details */}
                     <div className="member-timeline-details">
-                        {timeline.appearances.map((app, index) => {
-                            const isWarning = app.isConsecutive;
+                        {timeline.entries.length === 0 && (
+                            <div style={{ padding: '4px 0' }}>出演・役割はありません</div>
+                        )}
+                        {timeline.entries.map((entry, index) => {
+                            const warningText = entry.warnings.map(describeWarning).join('・');
                             return (
                                 <div
-                                    key={app.performanceId}
-                                    style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        padding: '4px 0',
-                                        borderBottom: index < timeline.appearances.length - 1 ? '1px solid var(--color-border)' : 'none'
-                                    }}
+                                    key={`${entry.performanceId}-${entry.kind}`}
+                                    className="member-timeline-row"
+                                    style={{ borderBottom: index < timeline.entries.length - 1 ? '1px solid var(--color-border)' : 'none' }}
                                 >
                                     <span>
-                                        {formatClock(app.startSec)} - {formatClock(app.endSec)}: {app.performanceTitle}
+                                        {formatClock(entry.startSec)} - {formatClock(entry.endSec)}: {entry.performanceTitle}
                                     </span>
-                                    {index > 0 && (
-                                        <span style={{
-                                            color: isWarning ? 'var(--color-warning)' : 'inherit',
-                                            fontWeight: isWarning ? 600 : 400
-                                        }}>
-                                            {isWarning ? '⚠️ 連続出演' : `休憩${formatDuration(app.restBeforeSec)}`}
-                                        </span>
+                                    <span className={`schedule-chip ${entry.kind}`}>{entryLabel(entry)}</span>
+                                    {warningText && (
+                                        <span className="member-timeline-warning">⚠️ {warningText}</span>
                                     )}
                                 </div>
                             );

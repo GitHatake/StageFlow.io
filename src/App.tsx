@@ -17,6 +17,21 @@ import './index.css';
 
 // Quiet zone around the QR code, in modules
 const QR_MARGIN_MODULES = 1;
+// Strongest error correction first; large events fall back to lower levels so the data still fits
+const QR_ERROR_CORRECTION_LEVELS = ['Q', 'M', 'L'] as const;
+
+/** Build the restore QR, or null when the data is too large even at the lowest error correction */
+function createRestoreQr(data: string) {
+  for (const errorCorrectionLevel of QR_ERROR_CORRECTION_LEVELS) {
+    try {
+      return { errorCorrectionLevel, modules: QRCode.create(data, { errorCorrectionLevel }).modules };
+    } catch (error) {
+      // qrcode throws this when the data does not fit at this level; anything else is a real failure
+      if (!(error instanceof Error && error.message.includes('too big'))) throw error;
+    }
+  }
+  return null;
+}
 // Padding of the QR footer in the exported image (CSS px)
 const FOOTER_PADDING = 32;
 
@@ -42,16 +57,11 @@ function MainApp() {
     try {
       // 1. Generate QR Code (data for "Restore from Image")
       const compressedData = compressEventData(event);
-      const qrOptions = {
-        errorCorrectionLevel: 'Q' as const, // Higher error correction
+      const qr = createRestoreQr(compressedData);
+      const qrDataUrl = qr && await QRCode.toDataURL(compressedData, {
+        errorCorrectionLevel: qr.errorCorrectionLevel,
         margin: QR_MARGIN_MODULES, // Slight margin to ensure quiet zone
-      };
-      const qrModules = QRCode.create(compressedData, qrOptions).modules;
-      // Number of modules per side including the margin (used to keep the QR readable)
-      const qrModuleCount = qrModules.size + QR_MARGIN_MODULES * 2;
-      const qrDataUrl = await QRCode.toDataURL(compressedData, {
-        ...qrOptions,
-        width: 1024, // High resolution source; it is scaled down when captured
+        width: 1024, // High resolution source; it is redrawn crisply after capture
         color: {
           dark: '#000000',
           light: '#ffffff',
@@ -107,7 +117,7 @@ function MainApp() {
       timetableClone.style.height = 'auto';
       timetableClone.style.overflow = 'visible';
       // Drag handles are for on-screen editing only
-      timetableClone.querySelectorAll('.drag-handle').forEach((el) => el.remove());
+      timetableClone.querySelectorAll('.drag-handle, .screen-only').forEach((el) => el.remove());
       timetableClone.querySelectorAll('.perf-card.has-handle').forEach((el) => el.classList.remove('has-handle'));
 
       wrapper.appendChild(timetableClone);
@@ -125,12 +135,16 @@ function MainApp() {
       qrSection.style.flexDirection = 'column';
       qrSection.style.alignItems = 'center';
       qrSection.style.gap = '8px';
-      qrSection.innerHTML = `
+      qrSection.innerHTML = qrDataUrl ? `
         <img src="${qrDataUrl}" style="width: ${BASE_QR_CSS_SIZE}px; height: ${BASE_QR_CSS_SIZE}px; display: block;" />
         <div style="text-align: center;">
           <p style="margin: 0; font-size: 10px; font-weight: bold; color: #4b5563;">Scan to Restore</p>
           <p style="margin: 0; font-size: 8px; color: #9ca3af;">データ復元用QR</p>
         </div>
+      ` : `
+        <p style="margin: 0; font-size: 10px; color: #9ca3af; text-align: center;">
+          データが大きいため、復元用QRコードは省略しました
+        </p>
       `;
 
       footer.appendChild(qrSection);
@@ -139,22 +153,26 @@ function MainApp() {
       // 6. Decide the capture scale
       // Keep the canvas within iOS Safari's size limit (a larger canvas is rendered blank),
       // then enlarge the QR if needed so it stays readable at that scale.
-      const qrImg = qrSection.querySelector('img')!;
+      const qrImg = qrSection.querySelector('img');
       let rect = wrapper.getBoundingClientRect();
       let scale = computeCaptureScale(rect.width, rect.height);
-      const maxQrSize = rect.width - FOOTER_PADDING * 2;
-      let qrSize = BASE_QR_CSS_SIZE;
-      // A larger QR makes the image taller, which can lower the scale again, so repeat until it settles
-      for (let i = 0; i < 3; i++) {
-        const needed = computeQrDisplaySize(qrModuleCount, scale, maxQrSize);
-        if (needed <= qrSize) break;
-        qrSize = needed;
-        qrImg.style.width = `${qrSize}px`;
-        qrImg.style.height = `${qrSize}px`;
-        rect = wrapper.getBoundingClientRect();
-        scale = computeCaptureScale(rect.width, rect.height);
+      if (qr && qrImg) {
+        // Number of modules per side including the margin (used to keep the QR readable)
+        const qrModuleCount = qr.modules.size + QR_MARGIN_MODULES * 2;
+        const maxQrSize = rect.width - FOOTER_PADDING * 2;
+        let qrSize = BASE_QR_CSS_SIZE;
+        // A larger QR makes the image taller, which can lower the scale again, so repeat until it settles
+        for (let i = 0; i < 3; i++) {
+          const needed = computeQrDisplaySize(qrModuleCount, scale, maxQrSize);
+          if (needed <= qrSize) break;
+          qrSize = needed;
+          qrImg.style.width = `${qrSize}px`;
+          qrImg.style.height = `${qrSize}px`;
+          rect = wrapper.getBoundingClientRect();
+          scale = computeCaptureScale(rect.width, rect.height);
+        }
       }
-      const qrRect = qrImg.getBoundingClientRect();
+      const qrRect = qrImg?.getBoundingClientRect();
 
       // 7. Capture
       const canvas = await html2canvas(wrapper, {
@@ -165,13 +183,15 @@ function MainApp() {
       });
 
       // html2canvas blurs the QR when scaling it; redraw it with whole-pixel modules so it can be restored
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas 2D コンテキストを取得できませんでした');
-      drawCrispQrCode(ctx, qrModules, {
-        x: (qrRect.left - rect.left) * scale,
-        y: (qrRect.top - rect.top) * scale,
-        size: qrRect.width * scale,
-      }, QR_MARGIN_MODULES);
+      if (qr && qrRect) {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas 2D コンテキストを取得できませんでした');
+        drawCrispQrCode(ctx, qr.modules, {
+          x: (qrRect.left - rect.left) * scale,
+          y: (qrRect.top - rect.top) * scale,
+          size: qrRect.width * scale,
+        }, QR_MARGIN_MODULES);
+      }
 
       // 8. Show preview (saving/sharing needs a fresh tap on iOS, so it is done from the preview)
       const blob = await new Promise<Blob>((resolve, reject) => {

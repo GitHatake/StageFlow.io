@@ -9,6 +9,10 @@ export interface Member {
 // 'otosaki' = 音先 (music starts first), 'itatsuki' = 板付 (dancers are in position before the music)
 export type EntryStyle = 'otosaki' | 'itatsuki';
 
+// Backstage roles needed for each team's performance (each can have several members)
+export type StaffRole = 'sound' | 'camera' | 'mc';
+export type StaffAssignments = Partial<Record<StaffRole, string[]>>; // role -> member IDs
+
 export interface Performance {
   id: string;
   type: 'team' | 'break';
@@ -18,6 +22,7 @@ export interface Performance {
   order: number;
   preferredBlock: string; // 'A', 'B', 'C', ... or '' for unspecified
   entryStyle?: EntryStyle; // teams only; undefined = 未設定 (also for data saved before this field existed)
+  staff?: StaffAssignments; // teams only; members doing 音響 / カメラ / MC for this performance
 }
 
 export interface Block {
@@ -45,7 +50,19 @@ export interface ConsecutiveWarning {
   previousPerformanceId: string;
 }
 
-export type Warning = ConsecutiveWarning;
+// A member has a role on a performance right before / right after / during their own performance
+// (shown on the performance with the role)
+export interface StaffWarning {
+  kind: 'staff';
+  performanceId: string;
+  memberId: string;
+  memberName: string;
+  role: StaffRole;
+  timing: 'before' | 'after' | 'same'; // role is right before their own performance / right after it / during it
+  ownPerformanceId: string;
+}
+
+export type Warning = ConsecutiveWarning | StaffWarning;
 
 export interface AppState {
   events: Event[];
@@ -62,16 +79,19 @@ export interface PerformanceWithTime extends Performance {
 }
 
 // Member timeline view
+export interface MemberScheduleEntry {
+  performanceId: string;
+  performanceTitle: string;
+  startSec: number;
+  endSec: number;
+  kind: 'perform' | StaffRole; // performing on stage, or doing a backstage role
+  warnings: Warning[]; // warnings about this member for this entry
+}
+
 export interface MemberTimeline {
   memberId: string;
   memberName: string;
-  appearances: {
-    performanceId: string;
-    performanceTitle: string;
-    startSec: number;
-    endSec: number;
-    restBeforeSec: number; // rest time before this appearance (seconds)
-    isConsecutive: boolean; // performs right after their previous appearance (no break between)
-  }[];
+  entries: MemberScheduleEntry[]; // in timetable order
   totalAppearances: number;
+  totalRoles: number;
 }

@@ -23,6 +23,10 @@
   --color-break: #f59e0b;
   --color-break-light: #fef3c7;
 
+  /* Backstage roles (音響・カメラ・MC) */
+  --color-staff: #0d9488;
+  --color-staff-dark: #0f766e;
+
   --color-bg: #fff1f2;
   /* Rose 50 (Very light pinkish white for warmth) */
   --color-surface: #ffffff;
@@ -369,6 +373,17 @@ h3 {
   border: 2px solid var(--color-primary);
   box-shadow: 0 4px 10px -2px var(--color-primary);
   transform: scale(1.05);
+}
+
+/* Member who cannot be chosen (e.g. performs in this team) */
+.tag-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Member who performs right before / after (choosing them causes a warning) */
+.tag-caution.tag-inactive {
+  border-color: var(--color-warning-border);
 }
 
 /* Performance Card */
@@ -767,7 +782,6 @@ h3 {
 }
 
 .member-timeline-bar {
-  display: flex;
   height: 24px;
   background-color: var(--color-bg);
   border-radius: var(--radius-sm);
@@ -775,8 +789,11 @@ h3 {
   position: relative;
 }
 
+/* Placed at its time in the event (left/width set inline as % of the whole event) */
 .member-timeline-segment {
-  height: 100%;
+  position: absolute;
+  top: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -791,9 +808,9 @@ h3 {
   color: white;
 }
 
-.member-timeline-segment.rest {
-  background-color: transparent;
-  color: var(--color-text-secondary);
+.member-timeline-segment.role {
+  background-color: var(--color-staff);
+  color: white;
 }
 
 .member-timeline-segment.warning {
@@ -805,6 +822,82 @@ h3 {
   margin-top: var(--spacing-sm);
   font-size: 0.75rem;
   color: var(--color-text-secondary);
+}
+
+.member-timeline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px var(--spacing-sm);
+  padding: 4px 0;
+}
+
+.member-timeline-warning {
+  flex-basis: 100%;
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+/* 出演 / 音響 / カメラ / MC label in the member schedule */
+.schedule-chip {
+  flex-shrink: 0;
+  padding: 0 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.6;
+  border-radius: var(--radius-full);
+  color: white;
+  background-color: var(--color-staff);
+}
+
+.schedule-chip.perform {
+  background-color: var(--color-primary);
+}
+
+/* Backstage roles on the timetable card */
+.perf-card-staff {
+  margin-top: var(--spacing-xs);
+  font-size: 0.8rem;
+  color: var(--color-text);
+}
+
+.perf-card-staff-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-staff-dark);
+}
+
+.perf-card-staff-row > span:last-child {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.perf-card-staff-label {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.perf-card-staff-hint {
+  margin-top: var(--spacing-xs);
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  opacity: 0.75;
+}
+
+.perf-card-warning {
+  list-style: none;
+  margin-top: var(--spacing-xs);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-warning);
+}
+
+.perf-card-warning li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* App Container */
