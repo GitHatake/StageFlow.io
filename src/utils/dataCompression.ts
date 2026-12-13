@@ -11,7 +11,7 @@ import type { Event, Performance, Member, Block, EntryStyle } from '../types';
 interface MinifiedEvent {
     v?: number; // format version
     n: string; // name
-    i: number; // interval
+    i?: number; // interval (minimum rest). No longer used; written by older versions only
     m: string[]; // member names
     p: [number, string, number, number[], number, number?][]; // performances
     b: string[]; // block names
@@ -58,7 +58,6 @@ export function compressEventData(event: Event): string {
     const minified: MinifiedEvent = {
         v: FORMAT_VERSION,
         n: event.name,
-        i: event.interval,
         m: memberNames,
         b: blockNames,
         p: event.performances.map((perf): MinifiedEvent['p'][number] => {
@@ -136,7 +135,6 @@ export function decompressEventData(base64: string): Partial<Event> | null {
         return {
             id: uuidv4(),
             name: minified.n,
-            interval: minified.i,
             members,
             performances,
             blocks,

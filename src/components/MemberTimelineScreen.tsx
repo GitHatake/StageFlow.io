@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useCurrentEvent, useAppStore } from '../store/useAppStore';
 import { calculateTimes } from '../utils/timeCalculation';
+import { checkWarnings } from '../utils/scheduleRules';
 import { formatClock, formatDuration } from '../utils/duration';
 import { Plus, Edit2, Trash2, Check, UserCog } from 'lucide-react';
 import type { MemberTimeline } from '../types';
@@ -44,13 +45,13 @@ export function MemberTimelineScreen() {
     const memberTimelines = useMemo(() => {
         if (!event || event.performances.length === 0) return [];
 
-        const performancesWithTime = calculateTimes(event.performances);
+        const performancesWithWarnings = checkWarnings(calculateTimes(event.performances), event.members);
         const timelines: MemberTimeline[] = [];
 
-        // Build timeline for each member
+        // Build timeline for each member (breaks are not appearances)
         for (const member of event.members) {
-            const appearances = performancesWithTime
-                .filter(p => p.memberIds.includes(member.id))
+            const appearances = performancesWithWarnings
+                .filter(p => p.type === 'team' && p.memberIds.includes(member.id))
                 .map((perf, index, arr) => {
                     const prevEnd = index > 0 ? arr[index - 1].endSec : 0;
                     return {
@@ -59,6 +60,7 @@ export function MemberTimelineScreen() {
                         startSec: perf.startSec,
                         endSec: perf.endSec,
                         restBeforeSec: perf.startSec - prevEnd,
+                        isConsecutive: perf.warnings.some(w => w.kind === 'consecutive' && w.memberId === member.id),
                     };
                 });
 
@@ -77,7 +79,6 @@ export function MemberTimelineScreen() {
     if (!event) return null;
 
     const totalDuration = event.performances.reduce((sum, p) => sum + p.durationSec, 0);
-    const intervalSec = event.interval * 60;
 
     if (memberTimelines.length === 0) {
         return (
@@ -109,7 +110,7 @@ export function MemberTimelineScreen() {
                 </div>
                 {!isManageMode && (
                     <p style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', marginBottom: 'var(--spacing-md)' }}>
-                        出演回数が多い順に表示（必要休憩: {event.interval}分）
+                        出演回数が多い順に表示（⚠️ は連続出演）
                     </p>
                 )}
 
@@ -193,7 +194,7 @@ export function MemberTimelineScreen() {
                                 ? ((app.endSec - app.startSec) / totalDuration) * 100
                                 : 0;
 
-                            const isWarning = app.restBeforeSec < intervalSec && index > 0;
+                            const isWarning = app.isConsecutive;
 
                             return (
                                 <div key={app.performanceId} style={{ display: 'contents' }}>
@@ -223,7 +224,7 @@ export function MemberTimelineScreen() {
                     {/* Details */}
                     <div className="member-timeline-details">
                         {timeline.appearances.map((app, index) => {
-                            const isWarning = app.restBeforeSec < intervalSec && index > 0;
+                            const isWarning = app.isConsecutive;
                             return (
                                 <div
                                     key={app.performanceId}
@@ -242,7 +243,7 @@ export function MemberTimelineScreen() {
                                             color: isWarning ? 'var(--color-warning)' : 'inherit',
                                             fontWeight: isWarning ? 600 : 400
                                         }}>
-                                            {isWarning && '⚠️ '}休憩{formatDuration(app.restBeforeSec)}
+                                            {isWarning ? '⚠️ 連続出演' : `休憩${formatDuration(app.restBeforeSec)}`}
                                         </span>
                                     )}
                                 </div>

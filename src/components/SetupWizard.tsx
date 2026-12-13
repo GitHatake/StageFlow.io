@@ -6,13 +6,12 @@ import { decompressEventData } from '../utils/dataCompression';
 import { scanQrCodeFromImage } from '../utils/qrScan';
 import { ChevronLeft, ChevronRight, ScanLine } from 'lucide-react';
 
-type Step = 'event' | 'members' | 'interval';
+type Step = 'event' | 'members';
 
 export function SetupWizard() {
     const [step, setStep] = useState<Step>('event');
     const [eventName, setEventName] = useState('');
     const [memberText, setMemberText] = useState('');
-    const [interval, setInterval] = useState<number>(10);
     const [isScanning, setIsScanning] = useState(false);
 
     const { createEvent, addMembers, completeSetup, importTimetableData } = useAppStore();
@@ -28,8 +27,8 @@ export function SetupWizard() {
                 const data = JSON.parse(json);
 
                 // Create a temporary event to import into
-                // Use imported name/interval if available, otherwise defaults
-                const newEventId = createEvent(data.name || 'Imported Event', data.interval || 10);
+                // Use imported name if available, otherwise a default
+                const newEventId = createEvent(data.name || 'Imported Event');
 
                 const success = importTimetableData(newEventId, json);
                 if (success) {
@@ -69,7 +68,7 @@ export function SetupWizard() {
             }
 
             // Create new event from restored data
-            const newEventId = createEvent(restoredEvent.name || 'Restored Event', restoredEvent.interval || 10);
+            const newEventId = createEvent(restoredEvent.name || 'Restored Event');
 
             const importData = {
                 members: restoredEvent.members,
@@ -95,21 +94,17 @@ export function SetupWizard() {
     const handleNext = () => {
         if (step === 'event') {
             setStep('members');
-        } else if (step === 'members') {
-            setStep('interval');
         }
     };
 
     const handleBack = () => {
         if (step === 'members') {
             setStep('event');
-        } else if (step === 'interval') {
-            setStep('members');
         }
     };
 
     const handleComplete = () => {
-        const eventId = createEvent(eventName || '新規イベント', interval);
+        const eventId = createEvent(eventName || '新規イベント');
         const names = parseMemberNames(memberText);
         if (names.length > 0) {
             addMembers(eventId, names);
@@ -120,7 +115,6 @@ export function SetupWizard() {
     const canProceed = () => {
         if (step === 'event') return eventName.trim().length > 0;
         if (step === 'members') return true; // Optional
-        if (step === 'interval') return true;
         return false;
     };
 
@@ -210,26 +204,6 @@ export function SetupWizard() {
                     </>
                 )}
 
-                {step === 'interval' && (
-                    <>
-                        <h1 className="wizard-title">休憩時間の設定</h1>
-                        <p className="wizard-description">
-                            同じ人が続けて出る場合、最低何分空けますか？
-                        </p>
-                        <div className="interval-options">
-                            {[5, 10, 15].map((value) => (
-                                <button
-                                    key={value}
-                                    className={`interval-option ${interval === value ? 'selected' : ''}`}
-                                    onClick={() => setInterval(value)}
-                                >
-                                    <div className="interval-option-value">{value}</div>
-                                    <div className="interval-option-label">分</div>
-                                </button>
-                            ))}
-                        </div>
-                    </>
-                )}
             </div>
 
             <div className="wizard-footer">
@@ -243,11 +217,11 @@ export function SetupWizard() {
                     <button
                         className="btn btn-primary btn-lg"
                         style={{ flex: 1 }}
-                        onClick={step === 'interval' ? handleComplete : handleNext}
+                        onClick={step === 'members' ? handleComplete : handleNext}
                         disabled={!canProceed()}
                     >
-                        {step === 'interval' ? '完了' : '次へ'}
-                        {step !== 'interval' && <ChevronRight size={20} />}
+                        {step === 'members' ? '完了' : '次へ'}
+                        {step !== 'members' && <ChevronRight size={20} />}
                     </button>
                 </div>
             </div>

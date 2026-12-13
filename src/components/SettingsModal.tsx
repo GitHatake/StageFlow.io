@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Users, Clock, Trash2, Plus, Edit2, Check } from 'lucide-react';
+import { X, Users, Trash2, Plus, Edit2, Check } from 'lucide-react';
 import { useAppStore, useCurrentEvent } from '../store/useAppStore';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
@@ -22,7 +22,6 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
     } = useAppStore();
 
     const [eventName, setEventName] = useState(event?.name || '');
-    const [interval, setInterval] = useState(event?.interval || 15);
     const [newMemberName, setNewMemberName] = useState('');
     const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
     const [editingMemberName, setEditingMemberName] = useState('');
@@ -35,7 +34,7 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
     if (!event) return null;
 
     const handleSaveEventInfo = () => {
-        updateEvent(event.id, { name: eventName, interval });
+        updateEvent(event.id, { name: eventName });
     };
 
     const handleAddMember = () => {
@@ -104,29 +103,10 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
                         <button
                             className="btn btn-primary"
                             onClick={handleSaveEventInfo}
-                            disabled={eventName === event.name && interval === event.interval}
+                            disabled={eventName === event.name}
                         >
                             保存
                         </button>
-                    </div>
-                </div>
-
-                {/* Interval */}
-                <div className="form-group">
-                    <label className="form-label">
-                        <Clock size={16} style={{ display: 'inline', marginRight: '4px' }} />
-                        必要な休憩時間
-                    </label>
-                    <div className="flex items-center gap-sm">
-                        <input
-                            type="number"
-                            className="input"
-                            value={interval}
-                            onChange={(e) => setInterval(Math.max(1, parseInt(e.target.value) || 1))}
-                            min={1}
-                            style={{ width: '80px' }}
-                        />
-                        <span>分</span>
                     </div>
                 </div>
 
